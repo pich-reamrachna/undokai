@@ -7,20 +7,21 @@
   const toggle = controls.querySelector(".music-toggle");
   const slider = controls.querySelector(".music-volume");
   const storageKey = "undokai-music";
-  const settings = { volume: slider.valueAsNumber };
-  let enabled = false;
+  const startupVolume = slider.valueAsNumber;
+  const settings = { volume: startupVolume };
+  let enabled = true;
 
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey));
     if (Number.isInteger(stored?.volume) && stored.volume > 0 && stored.volume <= 100) {
-      settings.volume = stored.volume;
+      settings.volume = Math.min(stored.volume, startupVolume);
     }
   } catch {
     // Music controls still work when storage is unavailable.
   }
 
-  audio.volume = slider.valueAsNumber / 100;
-  const nativeVolume = audio.volume === slider.valueAsNumber / 100;
+  audio.volume = startupVolume / 100;
+  const nativeVolume = audio.volume === startupVolume / 100;
   const AudioContextClass = window.AudioContext ?? window.webkitAudioContext;
   let audioContext;
   let gain;
@@ -45,13 +46,14 @@
     menu.dataset.musicPlaying = String(playing);
     toggle.setAttribute("aria-pressed", String(playing));
     toggle.title = translate(playing ? "Turn music off" : "Turn music on");
-    const level = playing ? settings.volume : 0;
+    const level = enabled ? settings.volume : 0;
     slider.value = level;
-    slider.disabled = !playing;
+    slider.disabled = !enabled;
     slider.setAttribute("aria-valuetext", level + "%");
+    if (playing || audio.error) document.removeEventListener("click", startAfterInteraction);
   }
 
-  function startPlayback() {
+  function startPlayback(automatic = false) {
     // Some mobile browsers reserve the media element's volume for the device controls.
     if (!nativeVolume && AudioContextClass) {
       if (!audioContext) {
@@ -69,16 +71,25 @@
       }
       audioContext?.resume().catch(updateControls);
     }
+    if (automatic && !nativeVolume && !gain) {
+      document.removeEventListener("click", startAfterInteraction);
+      return;
+    }
     audio.play().then(updateControls, updateControls);
   }
 
+  function startAfterInteraction() {
+    if (enabled && !isPlaying()) startPlayback(true);
+  }
+
   function setPlayback(shouldPlay) {
+    document.removeEventListener("click", startAfterInteraction);
     enabled = shouldPlay;
     updateVolume();
-    if (enabled && !isPlaying()) {
+    if (shouldPlay) {
       startPlayback();
     } else {
-      if (!enabled) audio.pause();
+      audio.pause();
       updateControls();
     }
   }
@@ -95,6 +106,7 @@
     updateVolume();
     updateControls();
     saveSettings();
+    if (enabled && !isPlaying()) startPlayback();
   });
 
   for (const event of ["play", "pause", "playing", "error"]) audio.addEventListener(event, updateControls);
@@ -102,4 +114,6 @@
   updateVolume();
   updateControls();
   controls.hidden = false;
+  document.addEventListener("click", startAfterInteraction);
+  startPlayback(true);
 })();
