@@ -3,11 +3,13 @@
 // Typhoon Race: step-card scenes and the whole-course top view.
 (() => {
   const white = teams[0].color;
+  const polePlayerOffsets = [-14, -5, 5, 14];
+  const playerCount = polePlayerOffsets.length;
 
   const steps = [
     {
       title: "Grab the pole and go",
-      detail: "Your group of five lines up at the start, all holding the same long pole. Then run together to cone 1.",
+      detail: "Your group of four lines up at the start, all holding the same long pole. Then run together to cone 1.",
       scene: drawHold, duration: 2600,
     },
     {
@@ -17,7 +19,7 @@
     },
     {
       title: "Sweep low, then high",
-      detail: "Run back across the start line with the pole. The three middle players let go and step away. The two end players sweep the pole low from the front row to the back, and everyone jumps over it. Then they sweep it back to the front held up high, and everyone ducks under it. Finally they drop the pole at the start line for the front row to pick up.",
+      detail: "Run back across the start line with the pole. The two middle players let go and step away. The two end players sweep the pole low from the front row to the back, and everyone jumps over it. Then they sweep it back to the front held up high, and everyone ducks under it. Finally they drop the pole at the start line for the front row to pick up.",
       scene: drawSweep, duration: 9000,
     },
     {
@@ -75,16 +77,16 @@
     pixelLine(ctx, a, b, SASH, 1);
   }
 
-  // Five players side by side on one pole, seen at an angle: the row runs diagonally into
+  // Four players side by side on one pole, seen at an angle: the row runs diagonally into
   // the distance (x, y is the nearest player's feet), so both the pole and the row show.
   // The pole runs through everyone's leading hand, just ahead of their bodies, so it stays in view.
   function group(ctx, x, y, stride, sash) {
-    for (let i = 4; i >= 0; i--) cardPlayer(ctx, x + i * 10, y - i * 8, stride ? (stride + i) % 2 : 0, false, sash);
+    for (let i = playerCount - 1; i >= 0; i--) cardPlayer(ctx, x + i * 10, y - i * 8, stride ? (stride + i) % 2 : 0, false, sash);
     const hand = (i) => [x + i * 10 + 7, y - 12 - i * 8];
-    pole(ctx, ...hand(-0.5), ...hand(4.5));
+    pole(ctx, ...hand(-0.5), ...hand(playerCount - 0.5));
   }
 
-  const cardRows = [36, 50, 64, 78, 92];
+  const cardRows = [36, 54, 74, 92];
 
   // Grab the pole at the start, then run together up to cone 1.
   function drawHold(ctx, t, sash = false) {
@@ -132,14 +134,14 @@
   }
 
   // Waiting groups stand in rows (one group per row) behind the start line on the right.
-  // The racing group runs back in across the start line and the three middle players scatter.
+  // The racing group runs back in across the start line and the two middle players scatter.
   // The two end players sweep low right to left (jump) and high left to right (duck),
   // then drop the pole at the start line, and the front row walks up and picks it up.
   function drawSweep(ctx, t) {
     track(ctx, false);
     checkeredLine(ctx, 104);
-    const lanes = cardRows;
-    const scatterTo = [null, [166, 30], [178, 64], [166, 98]];
+    const middleLanes = cardRows.slice(1, -1);
+    const scatterTo = [[166, 30], [166, 98]];
     const rows = [12, 32, 52, 72, 92];
     const sprites = [];
     let cursor = 122;
@@ -155,13 +157,14 @@
       cursor = holderX = lerp(176, 122, p);
       stride = p < 1 ? Math.floor(t * 70) % 2 : 0;
       poleTop = 25;
-      lanes.slice(1, 4).forEach((y) => sprites.push({ x: cursor, y, stride }));
+      middleLanes.forEach((y) => sprites.push({ x: cursor, y, stride }));
     } else if (t < 0.25) {
       const p = ease((t - 0.15) / 0.1);
       poleTop = lerp(25, 31, p);
-      for (let k = 1; k < 4; k++) {
-        sprites.push({ x: lerp(122, scatterTo[k][0], p), y: lerp(lanes[k], scatterTo[k][1], p), stride: Math.floor(t * 70) % 2 });
-      }
+      middleLanes.forEach((y, index) => {
+        const [toX, toY] = scatterTo[index];
+        sprites.push({ x: lerp(122, toX, p), y: lerp(y, toY, p), stride: Math.floor(t * 70) % 2 });
+      });
     } else if (t < 0.81) {
       low = t < 0.53;
       sweeping = true;
@@ -184,24 +187,24 @@
       holders = false;
       const walk = ease(Math.min(p / 0.6, 1));
       poleTop = lerp(36, 25, ease(Math.max(0, (p - 0.6) / 0.4)));
-      front = lanes.map((y) => ({ x: lerp(92, 122, walk), y, stride: walk < 1 ? Math.floor(t * 60) % 2 : 0 }));
+      front = cardRows.map((y) => ({ x: lerp(92, 122, walk), y, stride: walk < 1 ? Math.floor(t * 60) % 2 : 0 }));
       sprites.push(...front);
     }
     rows.forEach((x) => {
       if (front && x === 92) return;
       const near = sweeping ? Math.max(0, 1 - (Math.abs(x - cursor) / 14) ** 2) : 0;
-      lanes.forEach((y) => {
+      cardRows.forEach((y) => {
         if (low) sprites.push({ x, y: y - Math.round(near * 10), ground: near > 0 ? y : null });
         else sprites.push({ x, y, duck: near > 0.15 });
       });
     });
-    if (holders) sprites.push({ x: holderX, y: lanes[0], stride });
+    if (holders) sprites.push({ x: holderX, y: cardRows[0], stride });
     sprites.sort((a, b) => a.y - b.y).forEach((sprite) => {
       if (sprite.ground) shadow(ctx, sprite.x, sprite.ground);
       cardPlayer(ctx, sprite.x, sprite.y, sprite.stride, sprite.duck);
     });
     pole(ctx, cursor + 1, poleTop, cursor + 1, poleTop + 56);
-    if (holders) cardPlayer(ctx, holderX, lanes[4], stride);
+    if (holders) cardPlayer(ctx, holderX, cardRows.at(-1), stride);
   }
 
   // Course overview: each lane works through the full queue of groups before finishing.
@@ -237,7 +240,7 @@
   const places = ["1st", "2nd", "3rd"];
   const CYCLE = Math.max(...finishes) + 3500;
   const local = (time) => time % CYCLE;
-  const slot = (x, c, k) => [x, c - 16 + 8 * k];
+  const slot = (x, c, k) => [x, c + (k - (playerCount - 1) / 2) * 10];
 
   const finalHandoff = { step: 3, caption: "The sash group is last in line. It picks up the pole and starts its lap." };
   const finalReturn = { step: 1, caption: "The group wearing sashes runs straight back across the finish line." };
@@ -294,7 +297,7 @@
     const dy = Math.sin(angle);
     const point = (offset) => [x + dx * offset, y + dy * offset];
     return {
-      players: [-14, -7, 0, 7, 14].map(point),
+      players: polePlayerOffsets.map(point),
       pole: [point(-17), point(17)],
     };
   }
@@ -344,12 +347,12 @@
     const pose = routePose(phaseId ?? "back", phaseId === "spin1" || phaseId === "turn" ? p : e, c, last ? FINISH : RETURN);
     if (pose) frame = formation(...pose);
     if (phaseId === "low") {
-      // The two end players take the pole ends, the other three walk to the back.
+      // The two end players take the pole ends, the other two walk to the back.
       const setup = Math.min(p / 0.18, 1);
       const x = lerp(116, 52, ease(Math.max(0, (p - 0.18) / 0.82)));
       const arrival = formation(...routePose("back", 1, c)).players.reverse();
-      const holders = [mix(arrival[0], [x, c - 22], setup), mix(arrival[4], [x, c + 22], setup)];
-      for (let k = 1; k < 4; k++) {
+      const holders = [mix(arrival[0], [x, c - 22], setup), mix(arrival.at(-1), [x, c + 22], setup)];
+      for (let k = 1; k < playerCount - 1; k++) {
         const route = [arrival[k], [124 + 7 * k, c + 31], [BACK - 14 + 7 * k, c + 31], slot(BACK, c, k)];
         const leg = Math.min(Math.floor(p * 3), 2);
         finished.push(mix(route[leg], route[leg + 1], p * 3 - leg));
@@ -360,15 +363,15 @@
     }
     if (phaseId === "high") {
       sweepX = lerp(52, 116, e);
-      for (let k = 1; k < 4; k++) finished.push(slot(BACK, c, k));
+      for (let k = 1; k < playerCount - 1; k++) finished.push(slot(BACK, c, k));
       frame = { players: [[sweepX, c - 22], [sweepX, c + 22]] };
       frame.pole = frame.players;
       height = 5;
     }
     if (phaseId === "drop") {
       // The end players let the pole fall at the start line and walk to the back.
-      finished.push(mix([116, c - 22], slot(BACK, c, 0), e), mix([116, c + 22], slot(BACK, c, 4), e));
-      for (let k = 1; k < 4; k++) finished.push(slot(BACK, c, k));
+      finished.push(mix([116, c - 22], slot(BACK, c, 0), e), mix([116, c + 22], slot(BACK, c, playerCount - 1), e));
+      for (let k = 1; k < playerCount - 1; k++) finished.push(slot(BACK, c, k));
       frame = { players: [], pole: [[116, c - 22], [116, c + 22]] };
       height = 5 * Math.max(0, 1 - p / 0.3);
     }
@@ -377,10 +380,11 @@
       const reach = ease(Math.min(p / 0.45, 1));
       const go = ease(Math.max(0, (p - 0.45) / 0.55));
       shift = 12 * ease(Math.max(0, (p - 0.2) / 0.8));
-      for (let k = 0; k < 5; k++) finished.push(slot(BACK + shift, c, k));
+      for (let k = 0; k < playerCount; k++) finished.push(slot(BACK + shift, c, k));
+      const ready = formation(...routePose("ready", 0, c));
       frame = {
-        players: [0, 1, 2, 3, 4].map((k) => mix(mix(slot(ROWS[0], c, k), [116, c - 20 + 10 * k], reach), [START, c + 6 + 7 * k], go)),
-        pole: [mix([116, c - 22], [START, c + 3], go), mix([116, c + 22], [START, c + 37], go)],
+        players: ready.players.map((position, k) => mix(mix(slot(ROWS[0], c, k), slot(116, c, k), reach), position, go)),
+        pole: [mix([116, c - 22], ready.pole[0], go), mix([116, c + 22], ready.pole[1], go)],
       };
       height = 2 * go;
     }
@@ -390,7 +394,7 @@
       const x = rowX + shift;
       const pose = sweepX !== null && Math.abs(x - sweepX) < 6 ? (phaseId === "low" ? "jump" : "duck") : "stand";
       ctx.globalAlpha = i < waitingCount ? 1 : 0.5;
-      for (let k = 0; k < 5; k++) relayPlayer(ctx, slot(x, c, k), color, pose, i === waitingCount - 1);
+      for (let k = 0; k < playerCount; k++) relayPlayer(ctx, slot(x, c, k), color, pose, i === waitingCount - 1);
     });
     ctx.globalAlpha = 1;
     finished.forEach((at) => topPlayer(ctx, at, color, "stand"));
