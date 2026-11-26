@@ -338,6 +338,11 @@ a.game-card:hover { background: #fff1c2; transform: translateY(-2px); }
 .tba-card { border-style: dashed; border-color: #afa894; background: transparent; }
 .tie-card { border-style: solid; border-color: var(--ink); background: var(--white); }
 .score-note { margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.45; }
+.score-table { width: 100%; margin: 12px 0; border-collapse: collapse; text-align: center; font-size: .86rem; }
+.score-table :is(th, td) { padding: 7px 4px; border-bottom: 1px solid var(--line); }
+.score-table thead { background: #dff2f4; }
+.score-table small { display: block; font-size: .75rem; font-weight: 400; }
+.score-table tbody td:last-child { font-weight: 800; background: #fff7e0; }
 .podium { list-style: none; display: flex; align-items: flex-end; justify-content: center; gap: 10px; padding: 0; margin: 14px 0 0; }
 .podium li { flex: 1; max-width: 116px; display: flex; flex-direction: column; text-align: center; }
 .place { font: 800 .74rem var(--mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; }

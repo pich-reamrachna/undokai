@@ -24,7 +24,7 @@
     },
     {
       title: "Next group goes until the last group runs",
-      detail: "Pass the pole to the next group. The last group wears sashes. The first sash group across the finish line wins for its team.",
+      detail: "Pass the pole to the next group. The last group wears sashes. The first sash group across the finish line wins the round for its team.",
       scene: (ctx, t) => drawHold(ctx, t, true), duration: 2600,
     },
   ];
@@ -244,8 +244,8 @@
 
   const finalHandoff = { step: 3, caption: "The sash group is last in line. It picks up the pole and starts its lap." };
   const finalReturn = { step: 1, caption: "The group wearing sashes runs straight back across the finish line." };
-  const winner = { step: -1, caption: "{team} wins. Its sash group crossed the finish line first.", values: { team: teams[order[0]].name } };
-  const standings = { step: -1, caption: "{first} wins, followed by {second} and {third}.",
+  const winner = { step: -1, caption: "{team} wins the round. Its sash group crossed the finish line first.", values: { team: teams[order[0]].name } };
+  const standings = { step: -1, caption: "{first} wins the round, followed by {second} and {third}.",
     values: { first: teams[order[0]].name, second: teams[order[1]].name, third: teams[order[2]].name } };
 
   function relayAt(lane, time) {

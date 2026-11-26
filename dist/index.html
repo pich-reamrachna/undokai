@@ -115,6 +115,7 @@
                 <li><strong>3</strong> teams</li>
                 <li><strong>4</strong> per group</li>
                 <li><strong>1</strong> long pole</li>
+                <li><strong>2</strong> rounds</li>
               </ul>
               <img class="race-art" src="assets/typhoon-art.webp" width="472" height="413" alt="Illustration of players carrying a pole around a cone">
             </div>
@@ -144,7 +145,7 @@
           </div>
           <div class="course-body">
             <div class="course-field">
-              <canvas class="typhoon-course-canvas" width="1280" height="984" role="img" aria-label="Top view of the full relay for White Team, Red Team, and Blue Team. Groups run the cone route and sweep the pole along the rows before handing it off. The final group in each lane wears gold sashes. The first final group to cross the finish line wins for its team."></canvas>
+              <canvas class="typhoon-course-canvas" width="1280" height="984" role="img" aria-label="Top view of one round of the relay for White Team, Red Team, and Blue Team. Groups run the cone route and sweep the pole along the rows before handing it off. The final group in each lane wears gold sashes. The first final group to cross the finish line wins the round for its team."></canvas>
               <span class="course-label" style="left: 16%">WAITING</span>
               <span class="course-label" style="left: 37.5%">START/FINISH</span>
               <span class="course-label" style="left: 59.4%">CONE 1</span>
@@ -153,7 +154,7 @@
             <div class="course-side">
               <ol class="course-phases" aria-label="Steps"></ol>
               <p class="course-now"><span class="course-now-label">NOW</span> <span class="course-caption"></span></p>
-              <p class="field-key">Gold sashes mark each team’s last group. This example shows six groups per team.</p>
+              <p class="field-key">Gold sashes mark each team’s last group. This example shows one round with six groups per team.</p>
             </div>
           </div>
         </section>
@@ -199,19 +200,29 @@
               <li><svg class="ricon" aria-hidden="true"><use href="#c-ok"/></svg><span>Lose your grip or drop the pole? Grab it and keep going. No penalty.</span></li>
               <li><svg class="ricon" aria-hidden="true"><use href="#c-ok"/></svg><span>Pole hits a waiting player? Keep going. No penalty.</span></li>
               <li><svg class="ricon" aria-hidden="true"><use href="#ty-sash-icon"/></svg><span>Each team’s last group wears sashes.</span></li>
-              <li><svg class="ricon" aria-hidden="true"><use href="#ty-flag-icon"/></svg><span>The first sash group back across the start line wins. Rank the other teams by finish order.</span></li>
+              <li><svg class="ricon" aria-hidden="true"><use href="#ty-flag-icon"/></svg><span>The first sash group back across the start line wins the round. Rank the other teams by finish order.</span></li>
             </ul>
           </article>
         </div>
         <div class="rule-extras">
           <section class="score-card" aria-labelledby="score-title">
-            <h3 id="score-title">Overall Point</h3>
-            <p class="score-note">Teams earn overall points based on the order their final sash groups cross back over the start line. The first team to finish earns 50 overall points.</p>
-            <ol class="podium">
-              <li class="place-1"><span class="place">1st</span><span class="bar"><strong>50</strong> pts</span></li>
-              <li class="place-2"><span class="place">2nd</span><span class="bar"><strong>30</strong> pts</span></li>
-              <li class="place-3"><span class="place">3rd</span><span class="bar"><strong>20</strong> pts</span></li>
-            </ol>
+            <h3 id="score-title">Round and overall points</h3>
+            <table class="score-table" aria-labelledby="score-title" aria-describedby="ty-score-note">
+              <thead>
+                <tr>
+                  <th scope="col">Place</th>
+                  <th scope="col">Round 1</th>
+                  <th scope="col">Round 2</th>
+                  <th scope="col">Overall points <small>(same place twice)</small></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">1st</th><td>25</td><td>25</td><td>50</td></tr>
+                <tr><th scope="row">2nd</th><td>15</td><td>15</td><td>30</td></tr>
+                <tr><th scope="row">3rd</th><td>10</td><td>10</td><td>20</td></tr>
+              </tbody>
+            </table>
+            <p class="score-note" id="ty-score-note">Add both rounds to get your team’s overall points. For example, 1st in Round 1 and 2nd in Round 2 earns 40 points.</p>
           </section>
           <section class="tba-card" aria-labelledby="ty-referee-title">
             <h3 id="ty-referee-title">Referee ruling</h3>
