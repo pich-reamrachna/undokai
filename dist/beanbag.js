@@ -221,19 +221,20 @@
     });
   }
 
-  // Top view: three sections side by side, playing one compressed two-minute match.
+  // Top view: three sections side by side, playing one compressed one-minute round.
   const VW = 320;
   const VH = 196;
+  const ROUND_SECONDS = 60;
   const CENTERS = [58, 160, 262].map((x) => [x, 106]);
   const DIVIDERS = CENTERS.slice(1).map(([x], i) => (x + CENTERS[i][0]) / 2);
   const fieldPhases = [
     { id: "ready", ms: 1400, step: 0, caption: "Each team has its own section and one volunteer holding its basket." },
-    { id: "whistle", ms: 700, step: 0, caption: "The whistle starts the match." },
+    { id: "whistle", ms: 700, step: 0, caption: "The whistle starts the round." },
     { id: "throw", ms: 5200, step: 1, caption: "Pick up a beanbag and throw from anywhere in your team’s section." },
     { id: "sections", ms: 2400, step: 2, caption: "Stay on your side of the small cones to avoid running into another team." },
     { id: "throw2", ms: 3000, step: 1, caption: "Pick up beanbags that miss and try again within your section." },
     { id: "stop", ms: 1600, step: 3, caption: "End signal: everyone stops. A beanbag thrown after it doesn't count." },
-    { id: "count", ms: 2600, step: 3, caption: "Each beanbag that counts adds 1 to the match score. Rank teams by their total across all 4 matches." },
+    { id: "count", ms: 2600, step: 3, caption: "Count and announce each team’s beanbags after the round." },
   ];
   const CYCLE = fieldPhases.reduce((total, phase) => total + phase.ms, 0);
   const PLAY_START = fieldPhases.slice(0, 2).reduce((total, phase) => total + phase.ms, 0);
@@ -264,7 +265,7 @@
   }
 
   // Resolve pickups in order so a missed beanbag can become available to another thrower.
-  const matches = CENTERS.map(([cx, cy], teamIndex) => {
+  const round = CENTERS.map(([cx, cy], teamIndex) => {
     const ground = Array.from({ length: 40 }, (_, i) => ({
       spot: [cx - 39 + (i % 8) * 11 + hash(teamIndex, i, 1) * 4,
         49 + Math.floor(i / 8) * 27 + hash(teamIndex, i, 2) * 15],
@@ -326,7 +327,7 @@
   function throwerPose(teamIndex, k, time) {
     const home = homes[teamIndex][k];
     const t = Math.min(time, PLAY_END);
-    const job = matches[teamIndex].throws.find((th) => !th.late && th.k === k
+    const job = round[teamIndex].throws.find((th) => !th.late && th.k === k
       && t >= th.pick - APPROACH && t < th.start + RETURN);
     if (!job) return [home, "stand"];
     if (t < job.pick) return [mix(home, job.spot, ease((t - job.pick + APPROACH) / APPROACH)), "stand"];
@@ -345,7 +346,7 @@
     });
     CENTERS.forEach((center, teamIndex) => {
       const color = teams[teamIndex].color;
-      const { ground, throws } = matches[teamIndex];
+      const { ground, throws } = round[teamIndex];
       ground.forEach(({ spot, from, until }, index) => {
         if (t >= from && t < until) topBall(ctx, spot, index);
       });
@@ -373,13 +374,12 @@
   const clockValue = view.querySelector(".beanbag-clock-value");
   const clockDigits = [...view.querySelectorAll(".beanbag-clock-digit")];
   const scoreCells = [...view.querySelectorAll(".team-score")];
-  const rankCells = [...view.querySelectorAll(".team-rank")];
   let shownClock = "";
   let shownScores = "";
 
   function updateReadouts(time) {
     const t = local(time);
-    const left = Math.ceil(120 * (1 - Math.min(Math.max((t - PLAY_START) / (PLAY_END - PLAY_START), 0), 1)));
+    const left = Math.ceil(ROUND_SECONDS * (1 - Math.min(Math.max((t - PLAY_START) / (PLAY_END - PLAY_START), 0), 1)));
     const minutes = String(Math.floor(left / 60)).padStart(2, "0");
     const seconds = String(left % 60).padStart(2, "0");
     const label = `${minutes}:${seconds}`;
@@ -389,15 +389,12 @@
       const digits = minutes + seconds;
       clockDigits.forEach((digit, index) => { digit.dataset.digit = digits[index]; });
     }
-    const scores = matches.map(({ throws }) => throws.filter(({ scored, end }) => scored && end <= t).length);
-    const final = phaseAt(time).id === "count";
-    const key = language + scores.join() + final;
+    const scores = round.map(({ throws }) => throws.filter(({ scored, end }) => scored && end <= t).length);
+    const key = scores.join();
     if (key === shownScores) return;
     shownScores = key;
-    const order = [...scores].sort((a, b) => b - a);
     scores.forEach((score, index) => {
       scoreCells[index].textContent = score;
-      rankCells[index].textContent = final ? translate(["1st", "2nd", "3rd"][order.indexOf(score)]) : "";
     });
   }
 
