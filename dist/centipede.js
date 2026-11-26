@@ -4,8 +4,9 @@
 (() => {
   const team = teams[0].color;
   const red = "#e8503a";
-  const PLAYERS = 5;
-  const MIDDLE_PLAYER = (PLAYERS - 1) / 2;
+  const PLAYERS = 4;
+  const CENTER_INDEX = (PLAYERS - 1) / 2;
+  const FALLING_PLAYER = Math.ceil(CENTER_INDEX);
   const SPACING = 12;
   const STEP = 8;
   const PLANK = 64;
@@ -13,17 +14,17 @@
   const steps = [
     {
       title: "Step on the planks",
-      detail: "Group 1 lines up in a row of five and puts one foot on each plank. Group 2 waits at the far end.",
+      detail: "Group 1 lines up in a row of four and puts one foot on each plank. Group 2 waits at the far end.",
       scene: drawStart, duration: 7600,
     },
     {
       title: "Walk in step",
-      detail: "Lift one plank together, then the other. Keep walking until all five players on the planks are fully past the line.",
+      detail: "Lift one plank together, then the other. Keep walking until all four players on the planks are fully past the line.",
       scene: drawWalk, duration: 11000,
     },
     {
       title: "Pass the planks to the next group",
-      detail: "Wait until all five players walking the plank in Group 2 are fully past the line. Group 2 steps off, then Group 3 gets onto the same planks and walks back.",
+      detail: "Wait until all four players walking the plank in Group 2 are fully past the line. Group 2 steps off, then Group 3 gets onto the same planks and walks back.",
       scene: drawHand, duration: 14500,
     },
     {
@@ -33,7 +34,7 @@
     },
     {
       title: "Finish with the sash",
-      detail: "All five players in Group 6 wear team sashes while waiting and through the finish. The first team to get all five players walking on the planks fully past the starting line wins.",
+      detail: "All four players in Group 6 wear team sashes while waiting and through the finish. The first team to get all four players walking on the planks fully past the starting line wins.",
       scene: drawFinish, duration: 9800,
     },
   ];
@@ -60,7 +61,7 @@
     });
   }
 
-  // Five players in file on two planks. `cycle` counts half-steps: on even half-steps the far
+  // Four players in file on two planks. `cycle` counts half-steps: on even half-steps the far
   // plank lifts and moves forward, on odd ones the near plank does.
   function centipede(ctx, x0, y, color, cycle, opts = {}) {
     const n = Math.max(0, Math.floor(cycle));
@@ -77,7 +78,7 @@
     const apart = opts.apart || 0;
     plank(ctx, base + far, y - 5 - liftFar);
     for (let i = 0; i < PLAYERS; i++) {
-      const px = body + (i - MIDDLE_PLAYER) * SPACING;
+      const px = body + (i - CENTER_INDEX) * SPACING;
       if (opts.fallen === i) continue;
       const py = y - Math.max(liftFar, liftNear) * 0.6;
       runner(ctx, px, py, color, moving ? (n % 2 ? 1 : -1) : 0);
@@ -88,7 +89,7 @@
     }
     plank(ctx, base + near - apart, y - 1 - liftNear + apart * 0.3);
     if (opts.fallen !== undefined) {
-      const px = body + (opts.fallen - MIDDLE_PLAYER) * SPACING;
+      const px = body + (opts.fallen - CENTER_INDEX) * SPACING;
       runner(ctx, px + 5, y + 8, color, 0, true);
       stars(ctx, px + 4, y - 20);
     }
@@ -107,7 +108,7 @@
       for (let i = 0; i < PLAYERS; i++) {
         const from = 0.08 + i * 0.08;
         const p = Math.min(Math.max((t - from) / 0.12, 0), 1);
-        const px = x0 + (i - MIDDLE_PLAYER) * SPACING;
+        const px = x0 + (i - CENTER_INDEX) * SPACING;
         runner(ctx, px, lerp(60, y, ease(p)) - Math.sin(Math.PI * p) * 8, team, p > 0 && p < 1 ? 1 : 0);
       }
       plank(ctx, x0, y - 1);
@@ -156,7 +157,7 @@
       ctx.scale(size, size);
       for (let i = 0; i < PLAYERS; i++) {
         const step = dismountProgress(elapsed, i);
-        runner(ctx, (i - MIDDLE_PLAYER) * SPACING, -step * 6 - Math.sin(Math.PI * step) * 5, team);
+        runner(ctx, (i - CENTER_INDEX) * SPACING, -step * 6 - Math.sin(Math.PI * step) * 5, team);
       }
       ctx.restore();
     }
@@ -176,7 +177,7 @@
       for (let i = 0; i < PLAYERS; i++) {
         const step = boardingStep(boarding, i);
         const boardingY = lerp(-10, 0, ease(step)) - Math.sin(Math.PI * step) * 5;
-        runner(ctx, (i - MIDDLE_PLAYER) * SPACING, boardingY, team);
+        runner(ctx, (i - CENTER_INDEX) * SPACING, boardingY, team);
       }
       ctx.restore();
       if (boarding === 1) drawReadyLabel(ctx, start - 38, departureY - 12);
@@ -213,7 +214,7 @@
     } else if (t < 0.74) {
       const fallen = t < 0.64;
       const apart = t < 0.64 ? 10 * ease(Math.min((t - 0.3) / 0.06, 1)) : 10 * (1 - ease((t - 0.64) / 0.1));
-      centipede(ctx, x0, y, team, 8, { still: true, fallen: fallen ? 2 : undefined, apart });
+      centipede(ctx, x0, y, team, 8, { still: true, fallen: fallen ? FALLING_PLAYER : undefined, apart });
     } else {
       centipede(ctx, x0, y, team, 8 + ((t - 0.74) / 0.26) * 8);
     }
@@ -270,10 +271,10 @@
     { time: READY, step: 1, caption: "Go! Each team’s Group 1 walks straight to the far end." },
     { time: schedules[firstTeam][0].arrive, step: 2, caption: "Group 1 is fully past the line. They step off, then Group 2 gets onto the same planks." },
     { time: schedules[firstTeam][1].start, step: 1, caption: "Group 2 walks back on the same planks. Group 3 waits behind the starting line." },
-    { time: schedules[firstTeam][1].arrive, step: 2, caption: "All five players walking the plank in Group 2 are fully past the line. Group 2 steps off and Group 3 takes the planks." },
+    { time: schedules[firstTeam][1].arrive, step: 2, caption: "All four players walking the plank in Group 2 are fully past the line. Group 2 steps off and Group 3 takes the planks." },
     { time: stumble.stumble, step: 3, caption: "{team}’s planks came apart. Put them back on and carry on from the same spot. No penalty.", values: { team: teams[STUMBLE.team].name } },
     { time: stumble.stumble + STUMBLE.ms, step: 2, caption: "Pass the same planks to the next group at each end. Groups 1 to 6 use them in order." },
-    { time: schedules[firstTeam][GROUPS - 1].start, step: 4, caption: "All five players in Group 6 wear team sashes. They finish when all five are fully past the starting line on the planks." },
+    { time: schedules[firstTeam][GROUPS - 1].start, step: 4, caption: "All four players in Group 6 wear team sashes. They finish when all four are fully past the starting line on the planks." },
     { time: finishes[firstTeam], step: -1, caption: "{team}’s 6th group finishes first.", values: { team: teams[firstTeam].name } },
     { time: Math.max(...finishes), step: -1, caption: "Ranked by finish order: 1st gets 50 points, 2nd 40, 3rd 20. No stopwatch." },
   ].sort((a, b) => a.time - b.time);
@@ -302,8 +303,8 @@
 
   function topGroup(ctx, x, c, color, fallen, sash, boarding = 1, queueY = c - 10) {
     for (let i = 0; i < PLAYERS; i++) {
-      const px = x + (i - MIDDLE_PLAYER) * 7;
-      const playerFell = fallen && i === MIDDLE_PLAYER;
+      const px = x + (i - CENTER_INDEX) * 7;
+      const playerFell = fallen && i === FALLING_PLAYER;
       const step = boardingStep(boarding, i);
       const py = playerFell ? c + 10 : lerp(queueY, c, ease(step));
       topPlayer(ctx, [px, py], color, playerFell ? "duck" : "stand");
@@ -336,7 +337,7 @@
       const progress = dismountProgress(elapsed, i);
       ctx.globalAlpha = lerp(1, 0.4, progress);
       const hop = Math.sin(Math.PI * progress) * 4;
-      const px = x + (i - MIDDLE_PLAYER) * 7 + hop;
+      const px = x + (i - CENTER_INDEX) * 7 + hop;
       topPlayer(ctx, [px, lerp(y, parkingY, ease(progress))], color, progress > 0 && progress < 1 ? "jump" : "stand");
     }
     ctx.globalAlpha = 1;
