@@ -276,7 +276,7 @@
     { time: stumble.stumble + STUMBLE.ms, step: 2, caption: "Pass the same planks to the next group at each end. Groups 1 to 6 use them in order." },
     { time: schedules[firstTeam][GROUPS - 1].start, step: 4, caption: "All four players in Group 6 wear team sashes. They finish when all four are fully past the starting line on the planks." },
     { time: finishes[firstTeam], step: -1, caption: "{team}’s 6th group finishes first.", values: { team: teams[firstTeam].name } },
-    { time: Math.max(...finishes), step: -1, caption: "Ranked by finish order: 1st gets 50 points, 2nd 40, 3rd 20. No stopwatch." },
+    { time: Math.max(...finishes), step: -1, caption: "Ranked by finish order: 1st gets 50 points, 2nd 30, 3rd 20. No stopwatch." },
   ].sort((a, b) => a.time - b.time);
   const local = (time) => ((time % CYCLE) + CYCLE) % CYCLE;
 

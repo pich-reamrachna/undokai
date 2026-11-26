@@ -346,7 +346,7 @@ a.game-card:hover { background: #fff1c2; transform: translateY(-2px); }
 .place-1 { order: 2; }
 .place-1 .bar { height: 104px; background: var(--yellow); box-shadow: 3px 3px var(--ink); }
 .place-2 { order: 1; }
-.place-2 .bar { height: 82px; background: #dff2f4; }
+.place-2 .bar { height: 76px; background: #dff2f4; }
 .place-3 { order: 3; }
 .place-3 .bar { height: 62px; background: #f9dcc4; }
 .tba-list { display: grid; gap: 10px; margin: 12px 0 0; }

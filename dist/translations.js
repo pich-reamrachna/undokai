@@ -197,7 +197,7 @@ const japaneseCopy = {
   "Pass the same planks to the next group at each end. Groups 1 to 6 use them in order.": "反対側に着くたびに、次の組に板を渡します。1組目から6組目まで同じ板を順番に使います。",
   "All four players in Group 6 wear team sashes. They finish when all four are fully past the starting line on the planks.": "6組目は4人全員がチームのたすきを着けます。4人全員が板に乗ったままスタートラインを完全に越えたら、ゴールです。",
   "{team}’s 6th group finishes first.": "{team}の6組目が最初にゴールしました。",
-  "Ranked by finish order: 1st gets 50 points, 2nd 40, 3rd 20. No stopwatch.": "ゴール順に1位は50点、2位は40点、3位は20点です。タイムは計りません。",
+  "Ranked by finish order: 1st gets 50 points, 2nd 30, 3rd 20. No stopwatch.": "ゴール順に1位は50点、2位は30点、3位は20点です。タイムは計りません。",
 
   "When your number is called, run into the circle. Grab the leaf and carry it past the circle’s edge before an opponent tags you.": "自分の番号が呼ばれたら、円の中に走ります。真ん中の葉っぱを取り、相手にタッチされる前に、葉っぱを持ったまま円の外に出ます。",
   "The small squares show 10 waiting players per team in this example. The timeout example is sped up.": "小さな四角は、順番を待つ選手です。この図では各チームに10人います。時間切れの例は早送りです。",
