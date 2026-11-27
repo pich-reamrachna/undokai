@@ -1,14 +1,41 @@
 # Undokai 2026 Game Rules
 
-This static site contains the landing page and guides for Typhoon Race, Beanbag Toss, Centipede Race, and Dondarm Slerk Cher. It has no package dependencies.
+This site contains the landing page and guides for Typhoon Race, Beanbag Toss, Centipede Race, and Dondarm Slerk Cher. The scorekeeper can share results from the organizer’s computer over the event network. It has no package dependencies.
 
 ## Preview locally
 
 Run `node preview.cjs` from the project folder and open http://localhost:8000. The preview supports seeking in the game videos.
 
+## Publish live results on Vercel
+
+1. Connect a free Upstash Redis database to the Vercel project. Use the production REST credentials named `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+2. Add `SCOREKEEPER_PASSWORD` as a sensitive production environment variable. Deploy this version once so Vercel picks up the functions and settings.
+3. On the deployed site, open `/scorekeeper/` and sign in as `organizer` with your password. Click **Publish results** once the final scores are ready. Participants can view them from `/results.html` without a login or a new deployment.
+
+Drafts are stored in the browser at the scorekeeper’s address. Enter official scores on the deployed scorekeeper when publishing through Vercel.
+
+## Share live results on the event network
+
+Connect the organizer’s computer and participant devices to the same network. In PowerShell, run these commands from the project folder. The first port is for the organizer and the second is for participants.
+
+```powershell
+$scorekeeperSecret = Read-Host "Organizer password" -AsSecureString
+$env:SCOREKEEPER_PASSWORD = [System.Net.NetworkCredential]::new("", $scorekeeperSecret).Password
+node preview.cjs 54811 8080 --event
+```
+
+1. Open [the organizer page](http://localhost:54811/scorekeeper/) on your computer. Sign in as `organizer` with the password you entered. Use the same browser and address throughout the event so your draft stays available.
+2. Enter finish places for Typhoon Race and Centipede Race, basket counts for Beanbag Toss, and set wins for Dondarm Slerk Cher. Enter the official tiebreaker placements when prompted.
+3. Share the read-only participant link printed for your Wi-Fi or Ethernet adapter. Keep the preview running. Before publication, participants see a waiting message.
+4. Click **Publish results** to release the finished scores. The participant page offers **Show results** after publication. The released scores are saved to `.event-results.json` so they survive a restart.
+
+Test the participant link from a second device on the venue network before the event. The network and computer firewall need to allow devices to connect to the participant port, and guest Wi-Fi may keep devices isolated. In local event mode, the participant link is served by the organizer’s computer.
+
+For practice, run the regular preview without `--event`. **Prepare public results** writes a separate test snapshot to `dist/results.json`. Both local snapshot files are excluded from Git and Vercel deployments.
+
 ## Deploy on Vercel
 
-1. Put `vercel.json`, `README.md`, and the `dist` folder at the root of a Git repository.
+1. Use this repository as the Vercel project source.
 2. Import that repository as a new Vercel project. Select **Other** if asked for a framework. The included `vercel.json` sets the output directory to `dist` and skips installation and build.
 3. Deploy. Append `#typhoon-race`, `#beanbag-toss`, `#centipede-race`, or `#dondarm-slerk-cher` to the deployed homepage URL to open a guide directly.
 

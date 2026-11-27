@@ -16,6 +16,7 @@
   --yellow: #ffe079;
   --orange: #ed8043;
   --sky: #a0dfe7;
+  --field-sky: linear-gradient(165deg, #91d8e5, #c9f1ec 82%);
   --line: #dbd4c0;
   --mono: ui-monospace, "Courier New", monospace;
   --sans: "Trebuchet MS", system-ui, sans-serif;
@@ -31,6 +32,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 main:focus, .race-title:focus { outline: none; }
 :focus-visible { outline: 3px solid #5847b2; outline-offset: 5px; }
 [hidden] { display: none !important; }
+.results-link { display: inline-block; margin-top: 12px; padding: 8px 12px; border: 2px solid var(--ink); background: var(--yellow); color: var(--ink); font-weight: 800; }
 .wrap { width: min(1120px, calc(100% - 88px)); margin-inline: auto; }
 .skip { position: fixed; z-index: 5; top: 12px; left: 12px; padding: 10px; background: white; transform: translateY(-160%); }
 .skip:focus { transform: translateY(0); }
@@ -69,7 +71,7 @@ html[lang="ja"] #dsc-title > span { container-type: inline-size; }
 .dsc-title-line + .dsc-title-line { font-size: min(1em, calc(100cqi / 8)); }
 .eyebrow, .footer-inner { font-family: var(--mono); font-weight: 700; }
 .header-dot { background: #ee8348; display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; }
-.hero { --track-h: 144px; --fence-h: 101px; --reserve: 244px; min-height: calc(100svh - var(--header-h)); position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; text-align: center; background: linear-gradient(165deg,#91d8e5,#c9f1ec 82%); border-bottom: 2px solid var(--ink); }
+.hero { --track-h: 144px; --fence-h: 101px; --reserve: 244px; min-height: calc(100svh - var(--header-h)); position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; text-align: center; background: var(--field-sky); border-bottom: 2px solid var(--ink); }
 .scene { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .cloud { position: absolute; image-rendering: pixelated; height: auto; }
 /* Scenery scrolls past behind the cat: each layer repeats a tile sideways at its own speed,

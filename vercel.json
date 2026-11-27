@@ -2,5 +2,14 @@
   "framework": null,
   "outputDirectory": "dist",
   "buildCommand": "",
-  "installCommand": ""
+  "installCommand": "",
+  "functions": {
+    "api/scorekeeper.mjs": {
+      "includeFiles": "scorekeeper/**"
+    }
+  },
+  "rewrites": [
+    { "source": "/scorekeeper", "destination": "/api/scorekeeper" },
+    { "source": "/scorekeeper/:asset", "destination": "/api/scorekeeper?asset=:asset" }
+  ]
 }

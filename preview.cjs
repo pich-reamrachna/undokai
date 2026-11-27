@@ -1,17 +1,40 @@
 "use strict";
 
 const http = require("node:http");
+const { randomUUID } = require("node:crypto");
 const { createReadStream, realpathSync } = require("node:fs");
-const { realpath, stat } = require("node:fs/promises");
+const { readFile, realpath, rename, stat, unlink, writeFile } = require("node:fs/promises");
+const { networkInterfaces } = require("node:os");
 const path = require("node:path");
 const { pipeline } = require("node:stream");
+const verifyPassword = require("./scorekeeper/access.cjs");
 
 const root = realpathSync(path.join(__dirname, "dist"));
-const port = Number(process.argv[2] ?? 8000);
+const scorekeeper = realpathSync(path.join(__dirname, "scorekeeper"));
+const scorekeeperPages = new Map([
+  ["/scorekeeper/", "index.html"],
+  ["/scorekeeper/editor.mjs", "editor.mjs"],
+  ["/scorekeeper/scoring.mjs", "scoring.mjs"],
+]);
+const args = process.argv.slice(2);
+const eventMode = args.includes("--event");
+const [port = 8000, participantPort = 8080] = args.filter((arg) => arg !== "--event").map(Number);
+const password = process.env.SCOREKEEPER_PASSWORD;
+if (eventMode && !password) {
+  console.error("Set SCOREKEEPER_PASSWORD before starting event mode.");
+  process.exit(1);
+}
+const practiceSnapshot = path.join(root, "results.json");
+const eventSnapshot = path.join(path.dirname(root), ".event-results.json");
+const snapshotFile = eventMode ? eventSnapshot : practiceSnapshot;
+const localNetworks = Object.entries(networkInterfaces()).flatMap(([name, addresses]) =>
+  addresses.filter(({ family, internal }) => family === "IPv4" && !internal).map((address) => ({ ...address, name })));
 const contentTypes = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
@@ -20,6 +43,48 @@ const contentTypes = {
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
 };
+
+async function prepareResults(request, response, origin) {
+  if (request.method !== "POST") {
+    response.writeHead(405, { Allow: "POST" }).end();
+    return;
+  }
+  if (request.headers.origin !== origin || request.headers["content-type"] !== "application/json") {
+    response.writeHead(403).end();
+    return;
+  }
+  request.setEncoding("utf8");
+  let body = "";
+  for await (const chunk of request) {
+    body += chunk;
+    if (body.length > 16_384) {
+      response.writeHead(413, { Connection: "close" }).end();
+      return;
+    }
+  }
+  let draft;
+  try {
+    draft = JSON.parse(body);
+  } catch {
+    response.writeHead(400).end();
+    return;
+  }
+  const { finalResults } = await import("./scorekeeper/scoring.mjs");
+  const snapshot = finalResults(draft);
+  if (!snapshot) {
+    response.writeHead(422).end();
+    return;
+  }
+
+  const temporary = path.join(path.dirname(root), `.results-${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, JSON.stringify(snapshot, null, 2) + "\n", { flag: "wx" });
+    await rename(temporary, snapshotFile);
+    response.writeHead(204).end();
+  } finally {
+    await unlink(temporary).catch(() => {});
+  }
+}
 
 function byteRange(header, size) {
   const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
@@ -31,18 +96,77 @@ function byteRange(header, size) {
   return start <= end ? { start, end } : null;
 }
 
-async function serve(request, response) {
+function onLocalNetwork(address) {
+  if (address === "127.0.0.1") return true;
+  const ipv4 = (value) => value.split(".").reduce((number, octet) => (number << 8) | Number(octet), 0);
+  return localNetworks.some(({ address: local, netmask }) => {
+    const mask = ipv4(netmask);
+    return (ipv4(address) & mask) === (ipv4(local) & mask);
+  });
+}
+
+async function serve(request, response, audienceOnly) {
+  if (audienceOnly && !onLocalNetwork(request.socket.remoteAddress)) {
+    response.writeHead(403).end();
+    return;
+  }
+  const host = request.headers.host;
+  const suffix = request.socket.localPort === 80 ? "" : `:${request.socket.localPort}`;
+  if (!audienceOnly && host !== `localhost${suffix}` && host !== `127.0.0.1${suffix}`) {
+    response.writeHead(403).end();
+    return;
+  }
+  const origin = audienceOnly ? "http://localhost" : `http://${host}`;
+  let pathname;
+  try {
+    pathname = decodeURIComponent(new URL(request.url, origin).pathname);
+  } catch {
+    response.writeHead(400).end();
+    return;
+  }
+  const privatePage = scorekeeperPages.get(pathname);
+  const organizerRoute = Boolean(privatePage) || pathname === "/scorekeeper" || pathname.startsWith("/scorekeeper/");
+  if (organizerRoute && audienceOnly) {
+    response.writeHead(404).end();
+    return;
+  }
+  if (organizerRoute && eventMode && !verifyPassword(request.headers.authorization, password)) {
+    response.writeHead(401, {
+      "Cache-Control": "private, no-store",
+      "WWW-Authenticate": 'Basic realm="Undokai scorekeeper", charset="UTF-8"',
+    }).end("Organizer password required.");
+    return;
+  }
+  if (pathname === "/scorekeeper/publish") {
+    await prepareResults(request, response, origin);
+    return;
+  }
+  if (pathname === "/scorekeeper") {
+    response.writeHead(308, { Location: "/scorekeeper/" }).end();
+    return;
+  }
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
   }
 
+  if (eventMode && privatePage === "index.html") {
+    const html = (await readFile(path.join(scorekeeper, privatePage), "utf8"))
+      .replace('data-release-mode="local"', 'data-release-mode="live"');
+    response.writeHead(200, { "Cache-Control": "private, no-store", "Content-Type": contentTypes[".html"] });
+    response.end(request.method === "HEAD" ? undefined : html);
+    return;
+  }
+
   let file, size;
   try {
-    const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    const resultsRequest = pathname === "/api/results";
+    const directory = privatePage ? scorekeeper : root;
     const requested = pathname === "/" ? "/index.html" : pathname;
-    file = await realpath(path.resolve(root, "." + requested));
-    if (!file.startsWith(root + path.sep)) {
+    const target = resultsRequest ? snapshotFile : privatePage ? path.join(scorekeeper, privatePage) : path.resolve(root, "." + requested);
+    file = await realpath(target);
+    const allowed = resultsRequest ? file === snapshotFile : file.startsWith(directory + path.sep);
+    if (!allowed || (audienceOnly && file.toLowerCase() === practiceSnapshot.toLowerCase())) {
       response.writeHead(404).end();
       return;
     }
@@ -52,8 +176,8 @@ async function serve(request, response) {
       return;
     }
     size = info.size;
-  } catch (error) {
-    response.writeHead(error instanceof URIError ? 400 : 404).end();
+  } catch {
+    response.writeHead(404, { "Cache-Control": "no-store" }).end();
     return;
   }
 
@@ -61,7 +185,7 @@ async function serve(request, response) {
   const range = request.method === "GET" ? byteRange(request.headers.range, size) : undefined;
   const headers = {
     "Accept-Ranges": "bytes",
-    "Cache-Control": "no-cache",
+    "Cache-Control": pathname === "/api/results" || privatePage ? "no-store" : "no-cache",
     "Content-Type": contentTypes[path.extname(file).toLowerCase()] || "application/octet-stream",
     "Content-Length": size,
   };
@@ -81,7 +205,28 @@ async function serve(request, response) {
   pipeline(createReadStream(file, range), response, () => {});
 }
 
-const server = http.createServer(serve);
-server.listen(port, "127.0.0.1", () => {
-  console.log(`Preview at http://localhost:${server.address().port}/`);
+function startServer(port, hostname, audienceOnly, onListen) {
+  const server = http.createServer((request, response) => {
+    serve(request, response, audienceOnly).catch(() => {
+      if (!response.headersSent) response.writeHead(500);
+      response.end();
+    });
+  });
+  server.on("error", (error) => {
+    console.error(`Could not listen on ${hostname}:${port} (${error.code}).`);
+    process.exit(1);
+  });
+  server.listen(port, hostname, () => onListen(server.address().port));
+}
+
+startServer(port, "127.0.0.1", false, (actualPort) => {
+  console.log(`Preview at http://localhost:${actualPort}/`);
 });
+if (eventMode) {
+  startServer(participantPort, "0.0.0.0", true, (actualPort) => {
+    console.log(`Participant results on port ${actualPort}`);
+    for (const { name, address } of localNetworks) {
+      console.log(`  ${name}: http://${address}:${actualPort}/results.html`);
+    }
+  });
+}

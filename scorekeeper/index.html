@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scorekeeper | Undokai 2026</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/results.css">
+  <script type="module" src="/scorekeeper/editor.mjs"></script>
+</head>
+<body class="results-page" data-release-mode="local">
+  <header class="results-header"><a href="/">Undokai 2026</a><span>Private scorekeeper</span></header>
+  <main class="results-shell">
+    <h1>Scorekeeper</h1>
+    <p>Enter official results as each round finishes. Draft scores are saved in this browser.</p>
+    <noscript><p>Enable JavaScript to record scores.</p></noscript>
+    <div id="score-entry" class="results-grid"></div>
+    <section class="results-card" aria-labelledby="total-title">
+      <h2 id="total-title">Event points</h2>
+      <p id="completed-games"></p>
+      <div id="event-points"></div>
+      <p id="event-tiebreak-message" role="status"></p>
+      <div id="event-tiebreaks"></div>
+    </section>
+    <section class="results-card" aria-labelledby="release-title">
+      <h2 id="release-title">Release results</h2>
+      <p id="release-hint">Prepare a local snapshot to test the participant view.</p>
+      <div class="results-actions">
+        <button type="button" id="prepare-results" disabled>Prepare public results</button>
+        <a href="/results.html" id="preview-results" hidden>Preview public results</a>
+      </div>
+      <p id="score-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
