@@ -39,7 +39,9 @@
 .results-arcade {
   background: radial-gradient(#bdad8d55 1px, transparent 1.5px) 0 0 / 8px 8px, var(--paper);
 }
-.results-arcade .results-title { margin-bottom: 18px; }
+.results-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.results-heading .back-link { flex: none; }
+.results-heading .results-title { flex: 1; min-width: 0; margin: 0; }
 .results-title canvas {
   display: none;
   width: min(100%, 474px);
@@ -312,6 +314,10 @@ html[lang="en"] .pixel-title-ready > span { position: absolute; width: 1px; heig
 }
 @media (max-width: 760px) {
   .results-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .results-heading .back-link { height: 44px; }
+  .results-heading .back-link img { width: 24px; height: auto; }
 }
 @media (max-width: 440px) {
   .results-card th, .results-card td { padding-inline: 3px; }

@@ -9,8 +9,7 @@
   const storageKey = "undokai-music";
   const startupVolume = slider.valueAsNumber;
   const settings = { volume: startupVolume };
-  const autoplay = audio.dataset.autoplay === "true";
-  let enabled = autoplay;
+  let enabled = false;
 
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey));
@@ -51,10 +50,9 @@
     slider.value = level;
     slider.disabled = !enabled;
     slider.setAttribute("aria-valuetext", level + "%");
-    if (playing || audio.error) document.removeEventListener("click", startAfterInteraction);
   }
 
-  function startPlayback(automatic = false) {
+  function startPlayback() {
     // Some mobile browsers reserve the media element's volume for the device controls.
     if (!nativeVolume && AudioContextClass) {
       if (!audioContext) {
@@ -72,19 +70,10 @@
       }
       audioContext?.resume().catch(updateControls);
     }
-    if (automatic && !nativeVolume && !gain) {
-      document.removeEventListener("click", startAfterInteraction);
-      return;
-    }
     audio.play().then(updateControls, updateControls);
   }
 
-  function startAfterInteraction() {
-    if (enabled && !isPlaying()) startPlayback(true);
-  }
-
   function setPlayback(shouldPlay) {
-    document.removeEventListener("click", startAfterInteraction);
     enabled = shouldPlay;
     updateVolume();
     if (shouldPlay) {
@@ -115,8 +104,4 @@
   updateVolume();
   updateControls();
   controls.hidden = false;
-  if (autoplay) {
-    document.addEventListener("click", startAfterInteraction);
-    startPlayback(true);
-  }
 })();

@@ -41,8 +41,7 @@
     </div>`;
   header.querySelector(".brand").href = header.dataset.homeHref ?? "/";
   if (location.pathname === "/results.html") header.querySelector(".results-link").setAttribute("aria-current", "page");
-  const autoplay = header.dataset.musicAutoplay === "true";
-  header.insertAdjacentHTML("afterend", `<audio id="background-music" src="/assets/Driftveil%20City%208%20Bit%20Remix.m4a" preload="${autoplay ? "metadata" : "none"}" data-autoplay="${autoplay}" loop hidden></audio>`);
+  header.insertAdjacentHTML("afterend", `<audio id="background-music" src="/assets/Driftveil%20City%208%20Bit%20Remix.m4a" preload="none" loop hidden></audio>`);
 
   const phoneLayout = matchMedia("(max-width: 650px)");
   const triggers = header.querySelectorAll(".header-menu-toggle");
