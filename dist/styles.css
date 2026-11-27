@@ -4,7 +4,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  unicode-range: U+306E, U+308C, U+3099, U+30A7, U+30AB-30AC, U+30AF-30B0, U+30B9-30BA, U+30BF-30C3, U+30C6-30C9, U+30E0, U+30EC, U+30F3, U+30FB-30FC, U+4E89, U+5165, U+53F0, U+7389, U+76EE, U+7AF6, U+98A8;
+  unicode-range: U+306E, U+308C, U+3099, U+30A7, U+30AB-30AC, U+30AF-30B0, U+30B9-30BA, U+30BF-30C3, U+30C6-30C9, U+30E0, U+30EC, U+30F3, U+30FB-30FC, U+4E89, U+4F1A, U+5165, U+52D5, U+53F0, U+679C, U+7389, U+76EE, U+7AF6, U+7D50, U+904B, U+98A8;
 }
 
 :root {
@@ -58,7 +58,7 @@ html[lang="ja"] { --sans: "Yu Gothic", "Hiragino Kaku Gothic ProN", Meiryo, sans
 html[lang="ja"] .kicker-jp { display: none; }
 html[lang="ja"] .race-title.pixel-ready canvas { display: none; }
 html[lang="ja"] .race-title.pixel-ready > span { position: static; display: block; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; }
-html[lang="ja"] .race-title {
+html[lang="ja"] :is(.race-title, .results-title) {
   color: var(--ink);
   font-family: "DotGothic16", var(--sans);
   font-size: clamp(2rem, 4.9vw, 3.875rem);

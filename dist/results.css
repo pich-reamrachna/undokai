@@ -1,14 +1,4 @@
 .results-page { min-height: 100vh; }
-.results-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px max(16px, calc((100% - 1060px) / 2));
-  border-bottom: 2px solid var(--ink);
-  background: var(--white);
-  font-weight: 800;
-}
 .results-shell { width: min(1060px, calc(100% - 32px)); margin: 32px auto 56px; }
 .results-shell h1 { margin: 0 0 12px; font-size: clamp(2rem, 6vw, 3.5rem); }
 .results-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -30,6 +20,11 @@
 .results-card :is(input, select) { max-width: 100%; width: 4.25rem; min-height: 36px; color: var(--ink); font: inherit; }
 .results-card fieldset { margin: 12px 0 0; border: 1px solid var(--ink); }
 .results-card fieldset label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.score-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.score-card-heading h2 { margin: 0; }
+.score-reset { flex: none; min-height: 36px; padding: 4px 8px; border: 1px solid var(--ink); background: var(--white); font-size: .8rem; font-weight: 700; }
+.score-reset:not(:disabled):hover { background: #ffe5cb; }
+.score-reset:disabled { opacity: .55; cursor: default; }
 .results-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .results-actions button {
   padding: 8px 12px;
@@ -43,10 +38,6 @@
 
 .results-arcade {
   background: radial-gradient(#bdad8d55 1px, transparent 1.5px) 0 0 / 8px 8px, var(--paper);
-}
-.results-arcade .results-header {
-  border-bottom-width: 4px;
-  font-family: var(--mono);
 }
 .results-arcade .results-title { margin-bottom: 18px; }
 .results-title canvas {

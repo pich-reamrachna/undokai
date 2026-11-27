@@ -9,7 +9,8 @@
   const storageKey = "undokai-music";
   const startupVolume = slider.valueAsNumber;
   const settings = { volume: startupVolume };
-  let enabled = true;
+  const autoplay = audio.dataset.autoplay === "true";
+  let enabled = autoplay;
 
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey));
@@ -114,6 +115,8 @@
   updateVolume();
   updateControls();
   controls.hidden = false;
-  document.addEventListener("click", startAfterInteraction);
-  startPlayback(true);
+  if (autoplay) {
+    document.addEventListener("click", startAfterInteraction);
+    startPlayback(true);
+  }
 })();

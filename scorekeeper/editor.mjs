@@ -63,16 +63,17 @@ function reservePlaces(inputs) {
 
   inputs.forEach((input) => input.addEventListener("change", updateOptions));
   updateOptions();
+  return updateOptions;
 }
 
 function readInput(input) {
   return input.value === "" ? null : Number(input.value);
 }
 
-function save() {
+function save(message = "Draft saved.") {
   try {
     localStorage.setItem(storageKey, JSON.stringify(draft));
-    status.textContent = "Draft saved.";
+    status.textContent = message;
   } catch {
     status.textContent = "Draft could not be saved in this browser. Keep this page open until results are prepared.";
   }
@@ -80,28 +81,36 @@ function save() {
 }
 
 const cards = games.map((game) => {
+  const gameDraft = draft[game.id];
   const card = element("section");
   card.className = "results-card";
   const title = element("h2", game.title);
   title.id = game.id + "-title";
+  const reset = element("button", "Reset scores");
+  reset.className = "score-reset";
+  reset.type = "button";
+  reset.setAttribute("aria-label", "Reset scores for " + game.title);
+  const cardHeading = element("div");
+  cardHeading.className = "score-card-heading";
+  cardHeading.append(title, reset);
   const unit = { place: "Finish place", beanbags: "Beanbags in basket", wins: "Set wins out of 10" }[game.input];
   const table = element("table");
   table.setAttribute("aria-labelledby", title.id);
   const header = table.createTHead().insertRow();
-  const labels = ["Team", ...draft[game.id].rounds.map((_, i) => "Round " + (i + 1)), "Points"];
+  const labels = ["Team", ...gameDraft.rounds.map((_, i) => "Round " + (i + 1)), "Points"];
   labels.forEach((label) => {
     const heading = element("th", label);
     heading.scope = "col";
     header.append(heading);
   });
   const body = table.createTBody();
-  const roundPlaces = draft[game.id].rounds.map(() => []);
+  const roundPlaces = gameDraft.rounds.map(() => []);
   const pointCells = teams.map((name, team) => {
     const row = body.insertRow();
     const heading = element("th", name);
     heading.scope = "row";
     row.append(heading);
-    draft[game.id].rounds.forEach((round, roundIndex) => {
+    gameDraft.rounds.forEach((round, roundIndex) => {
       const label = `${game.title}, Round ${roundIndex + 1}, ${name}, ${unit}`;
       const input = game.input === "place" ? placeInput([1, 2, 3], round[team], label) : element("input");
       if (game.input === "place") {
@@ -122,13 +131,23 @@ const cards = games.map((game) => {
     });
     return row.insertCell();
   });
-  if (game.input === "place") roundPlaces.forEach(reservePlaces);
+  const updateRoundPlaces = game.input === "place" ? roundPlaces.map(reservePlaces) : [];
+  reset.addEventListener("click", () => {
+    if (!window.confirm(`Reset the draft scores and tiebreaker places for ${game.title}?`)) return;
+    gameDraft.rounds.forEach((round) => round.fill(null));
+    gameDraft.tiebreaks = {};
+    const inputs = table.querySelectorAll("input, select");
+    inputs.forEach((input) => { input.value = ""; });
+    updateRoundPlaces.forEach((update) => update());
+    save(`${game.title} draft scores reset.`);
+    inputs[0]?.focus();
+  });
   const message = element("p");
   message.setAttribute("aria-live", "polite");
   const tiebreaks = element("div");
-  card.append(title, element("p", unit), table, message, tiebreaks);
+  card.append(cardHeading, element("p", unit), table, message, tiebreaks);
   entry.append(card);
-  return { game, pointCells, message, tiebreaks };
+  return { game, pointCells, message, tiebreaks, reset };
 });
 
 function renderTiebreaks(container, assignments, title, ties, units) {
@@ -161,6 +180,7 @@ function refresh() {
   const finished = [];
   for (const card of cards) {
     const entry = draft[card.game.id];
+    card.reset.disabled = preparing || !entry.rounds.some((round) => round.some((score) => score !== null));
     const { error, result, ties = [] } = scoreGame(card.game, entry);
     if (card.message.textContent !== (error ?? "Results complete.")) card.message.textContent = error ?? "Results complete.";
     renderTiebreaks(card.tiebreaks, entry.tiebreaks, card.game.title + " tiebreaker places", ties, scoreUnits[card.game.input]);

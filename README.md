@@ -10,7 +10,7 @@ Run `node preview.cjs` from the project folder and open http://localhost:8000. T
 
 1. Connect a free Upstash Redis database to the Vercel project. Use the production REST credentials named `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 2. Add `SCOREKEEPER_PASSWORD` as a sensitive production environment variable. Deploy this version once so Vercel picks up the functions and settings.
-3. On the deployed site, open `/scorekeeper/` and sign in as `organizer` with your password. Use **Save private preview** and **Open private preview** to check the results. Click **Activate results** to show the **View results** button in the participant site header. **Deactivate results** hides it and retains your private preview.
+3. On the deployed site, open `/scorekeeper/` and sign in as `organizer` with your password. Use **Save private preview** and **Open private preview** to check the results. Click **Activate results** to make scores available through **View results** in the participant site header. **Deactivate results** restores the waiting message and retains your private preview.
 
 Drafts are stored in the browser at the scorekeeper’s address. Enter official scores on the deployed scorekeeper when publishing through Vercel.
 

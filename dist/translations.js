@@ -66,7 +66,7 @@ const japaneseCopy = {
   "Resume idle animation": "待機アニメーションを再開",
   "Round-by-round results": "ラウンド別結果",
   "{points} pts": "{points}点",
-  "Results will appear here when the organizer releases them.": "主催者が公開すると、ここに結果が表示されます。",
+  "Results aren’t available yet.": "結果はまだ公開されていません。",
   "Team": "チーム",
   "Total": "合計",
   "Game points": "競技得点",
@@ -373,8 +373,10 @@ for (const attribute of ["aria-label", "alt", "content"]) {
 
 const languageToggle = document.querySelector(".language-toggle");
 const languageButtons = [...languageToggle.querySelectorAll("button")];
+const languageLabel = document.querySelector(".language-menu-label");
 function applyLanguage() {
   document.documentElement.lang = language;
+  if (languageLabel) languageLabel.textContent = language === "ja" ? "日本語" : "EN";
   staticCopy.forEach((apply) => apply());
   languageButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.language === language)));
   languageListeners.forEach((listener) => listener());

@@ -1,10 +1,9 @@
 "use strict";
 
 (() => {
-  const link = document.querySelector("#results-link");
   const output = document.querySelector("#published-results");
   const status = document.querySelector("#results-status");
-  if (!link && !output) return;
+  if (!output) return;
 
   const teamShirts = { "White Team": "#fffdf5", "Red Team": "#e04848", "Blue Team": "#4a7fd4" };
   const place = (rank) => translate(["1st", "2nd", "3rd"][rank - 1]);
@@ -264,8 +263,7 @@
   }
 
   function hideUnavailableResults() {
-    if (link) link.hidden = true;
-    if (!output || output.hidden) return;
+    if (output.hidden) return;
     previousSnapshot = "";
     data = undefined;
     revealed = false;
@@ -274,7 +272,7 @@
     status.hidden = false;
   }
 
-  if (output) onLanguageChange(() => {
+  onLanguageChange(() => {
     if (data) showAvailableResults();
   });
 
@@ -292,14 +290,11 @@
       const hasUniquePlaces = (places) => Array.isArray(places) && places.length === next.teams.length &&
         next.teams.every((_, index) => places.includes(index + 1));
       if (!hasUniquePlaces(next.places) || next.games.some((game) => !hasUniquePlaces(game.places))) return;
-      if (link) link.hidden = false;
-      if (output) {
-        previousSnapshot = body;
-        data = next;
-        showAvailableResults();
-      }
+      previousSnapshot = body;
+      data = next;
+      showAvailableResults();
     } catch {} finally {
-      if (output && source === "/api/results") setTimeout(loadResults, 8_000);
+      if (source === "/api/results") setTimeout(loadResults, 8_000);
     }
   }
 
