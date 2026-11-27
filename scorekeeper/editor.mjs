@@ -7,21 +7,20 @@ const eventPoints = document.querySelector("#event-points");
 const eventTiebreaks = document.querySelector("#event-tiebreaks");
 const eventTiebreakMessage = document.querySelector("#event-tiebreak-message");
 const prepare = document.querySelector("#prepare-results");
+const toggleResults = document.querySelector("#toggle-results");
+const visibility = document.querySelector("#results-visibility");
 const preview = document.querySelector("#preview-results");
 const status = document.querySelector("#score-status");
 const mode = document.body.dataset.releaseMode;
-const live = mode === "live" || mode === "cloud";
 const places = ["1st", "2nd", "3rd"];
 const scoreUnits = { place: ["point", "points"], beanbags: ["beanbag", "beanbags"], wins: ["set win", "set wins"] };
 const draft = emptyDraft();
 let preparing = false;
+let release = null;
 
-if (live) {
-  prepare.textContent = "Publish results";
-  preview.textContent = "Open public results";
-  document.querySelector("#release-hint").textContent = mode === "cloud"
-    ? "Publish the finished results when you’re ready. Participants can open the results page on this site."
-    : "Publish the finished results when you’re ready. Share the participant link printed in the terminal with people on the same network.";
+if (mode === "live") {
+  document.querySelector("#release-hint").textContent =
+    "Save a private preview for testing. When you activate results, participants on the event network can see them at the link printed in the terminal.";
 }
 
 try {
@@ -181,32 +180,58 @@ function refresh() {
     ? "Enter the official event tiebreaker places to prepare results." : "";
   renderTiebreaks(eventTiebreaks, draft.eventTiebreaks, "Event tiebreaker places", allGamesComplete ? event.ties : [], scoreUnits.place);
   prepare.disabled = preparing || !hasFinalPlaces;
+  toggleResults.disabled = preparing || !release || (!release.active && !release.saved);
+  toggleResults.textContent = release?.active ? "Deactivate results" : "Activate results";
+  preview.hidden = !release?.saved;
 }
 
-prepare.addEventListener("click", async () => {
-  if (!finalResults(draft)) return;
+async function loadVisibility() {
+  try {
+    const response = await fetch("/scorekeeper/visibility", { cache: "no-store" });
+    if (!response.ok) throw new Error();
+    release = await response.json();
+    visibility.textContent = release.active ? "Results are visible to participants." : "Results are hidden from participants.";
+  } catch {
+    release = null;
+    visibility.textContent = "Current visibility could not be checked. Reload to try again.";
+  }
+  refresh();
+}
+
+async function changeRelease(route, payload, message, success) {
   preparing = true;
   refresh();
-  status.textContent = live ? "Publishing results…" : "Preparing public results…";
+  status.textContent = message;
   try {
-    const response = await fetch("/scorekeeper/publish", {
+    const response = await fetch("/scorekeeper/" + route, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(draft),
+      body: JSON.stringify(payload),
     });
     if (!response.ok) throw new Error();
-    preview.hidden = false;
-    status.textContent = live ? "Results published. Participants can now see them." : "Local snapshot prepared. Open the preview to check the results.";
+    status.textContent = success;
   } catch {
-    status.textContent = live ? "Results could not be published. Check the connection and try again." :
-      "Results could not be prepared. Check that the local preview is running and try again.";
+    status.textContent = "The results could not be updated. Check the connection and try again.";
   } finally {
+    await loadVisibility();
     preparing = false;
     refresh();
   }
+}
+
+prepare.addEventListener("click", () => {
+  if (!finalResults(draft)) return;
+  changeRelease("publish", draft, "Saving private preview…", release?.active
+    ? "Private preview saved. To release this version, deactivate and then activate results."
+    : "Private preview saved. Open it to check your scores before activating results.");
 });
 
-fetch("/api/results", { cache: "no-store" }).then((response) => {
-  preview.hidden = !response.ok;
-}).catch(() => {});
+toggleResults.addEventListener("click", () => {
+  if (!release) return;
+  const active = !release.active;
+  changeRelease("visibility", { active }, active ? "Activating results…" : "Deactivating results…",
+    active ? "Results are now live." : "Results are hidden. Your private preview is still available.");
+});
+
 refresh();
+loadVisibility();

@@ -5,7 +5,7 @@
   "installCommand": "",
   "functions": {
     "api/scorekeeper.mjs": {
-      "includeFiles": "scorekeeper/**"
+      "includeFiles": "{scorekeeper/**,dist/results.html}"
     }
   },
   "rewrites": [

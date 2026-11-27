@@ -27,6 +27,8 @@ if (eventMode && !password) {
 const practiceSnapshot = path.join(root, "results.json");
 const eventSnapshot = path.join(path.dirname(root), ".event-results.json");
 const snapshotFile = eventMode ? eventSnapshot : practiceSnapshot;
+const savedFile = path.join(path.dirname(root), eventMode ? ".event-results-preview.json" : ".results-preview.json");
+let pendingWrite = Promise.resolve();
 const localNetworks = Object.entries(networkInterfaces()).flatMap(([name, addresses]) =>
   addresses.filter(({ family, internal }) => family === "IPv4" && !internal).map((address) => ({ ...address, name })));
 const contentTypes = {
@@ -44,7 +46,42 @@ const contentTypes = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-async function prepareResults(request, response, origin) {
+async function readSnapshot(file) {
+  try {
+    return await readFile(file);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    return null;
+  }
+}
+
+async function visibility() {
+  const [active, saved] = await Promise.all([readSnapshot(snapshotFile), readSnapshot(savedFile)]);
+  return { active: active !== null, saved: saved !== null };
+}
+
+async function writeSnapshot(file, body) {
+  const temporary = path.join(path.dirname(root), `.results-${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, body, { flag: "wx" });
+    await rename(temporary, file);
+  } finally {
+    await unlink(temporary).catch(() => {});
+  }
+}
+
+function writeInOrder(action) {
+  const result = pendingWrite.then(action);
+  pendingWrite = result.catch(() => {});
+  return result;
+}
+
+async function updateResults(request, response, origin, setActive) {
+  if (setActive && request.method === "GET") {
+    response.writeHead(200, { "Content-Type": contentTypes[".json"], "Cache-Control": "no-store" })
+      .end(JSON.stringify(await visibility()));
+    return;
+  }
   if (request.method !== "POST") {
     response.writeHead(405, { Allow: "POST" }).end();
     return;
@@ -62,28 +99,45 @@ async function prepareResults(request, response, origin) {
       return;
     }
   }
-  let draft;
+  let payload;
   try {
-    draft = JSON.parse(body);
+    payload = JSON.parse(body);
   } catch {
     response.writeHead(400).end();
     return;
   }
+  if (setActive) {
+    if (typeof payload?.active !== "boolean") {
+      response.writeHead(400).end();
+      return;
+    }
+    const state = await writeInOrder(async () => {
+      const saved = await readSnapshot(savedFile);
+      if (payload.active) {
+        if (!saved) return null;
+        await writeSnapshot(snapshotFile, saved);
+      } else {
+        const published = await readSnapshot(snapshotFile);
+        if (published) {
+          if (!saved) await writeSnapshot(savedFile, published);
+          await unlink(snapshotFile);
+        }
+      }
+      return visibility();
+    });
+    response.writeHead(state ? 200 : 409, { "Content-Type": contentTypes[".json"], "Cache-Control": "no-store" })
+      .end(state ? JSON.stringify(state) : undefined);
+    return;
+  }
   const { finalResults } = await import("./scorekeeper/scoring.mjs");
-  const snapshot = finalResults(draft);
+  const snapshot = finalResults(payload);
   if (!snapshot) {
     response.writeHead(422).end();
     return;
   }
 
-  const temporary = path.join(path.dirname(root), `.results-${randomUUID()}.tmp`);
-  try {
-    await writeFile(temporary, JSON.stringify(snapshot, null, 2) + "\n", { flag: "wx" });
-    await rename(temporary, snapshotFile);
-    response.writeHead(204).end();
-  } finally {
-    await unlink(temporary).catch(() => {});
-  }
+  await writeInOrder(() => writeSnapshot(savedFile, JSON.stringify(snapshot, null, 2) + "\n"));
+  response.writeHead(204).end();
 }
 
 function byteRange(header, size) {
@@ -137,8 +191,8 @@ async function serve(request, response, audienceOnly) {
     }).end("Organizer password required.");
     return;
   }
-  if (pathname === "/scorekeeper/publish") {
-    await prepareResults(request, response, origin);
+  if (pathname === "/scorekeeper/publish" || pathname === "/scorekeeper/visibility") {
+    await updateResults(request, response, origin, pathname === "/scorekeeper/visibility");
     return;
   }
   if (pathname === "/scorekeeper") {
@@ -157,15 +211,22 @@ async function serve(request, response, audienceOnly) {
     response.end(request.method === "HEAD" ? undefined : html);
     return;
   }
+  if (pathname === "/scorekeeper/preview") {
+    const html = (await readFile(path.join(root, "results.html"), "utf8"))
+      .replace('<body ', '<body data-results-source="/scorekeeper/snapshot" ');
+    response.writeHead(200, { "Cache-Control": "private, no-store", "Content-Type": contentTypes[".html"] });
+    response.end(request.method === "HEAD" ? undefined : html);
+    return;
+  }
 
   let file, size;
   try {
-    const resultsRequest = pathname === "/api/results";
+    const resultsFile = pathname === "/api/results" ? snapshotFile : pathname === "/scorekeeper/snapshot" ? savedFile : null;
     const directory = privatePage ? scorekeeper : root;
     const requested = pathname === "/" ? "/index.html" : pathname;
-    const target = resultsRequest ? snapshotFile : privatePage ? path.join(scorekeeper, privatePage) : path.resolve(root, "." + requested);
+    const target = resultsFile ?? (privatePage ? path.join(scorekeeper, privatePage) : path.resolve(root, "." + requested));
     file = await realpath(target);
-    const allowed = resultsRequest ? file === snapshotFile : file.startsWith(directory + path.sep);
+    const allowed = resultsFile ? file === resultsFile : file.startsWith(directory + path.sep);
     if (!allowed || (audienceOnly && file.toLowerCase() === practiceSnapshot.toLowerCase())) {
       response.writeHead(404).end();
       return;
@@ -185,7 +246,7 @@ async function serve(request, response, audienceOnly) {
   const range = request.method === "GET" ? byteRange(request.headers.range, size) : undefined;
   const headers = {
     "Accept-Ranges": "bytes",
-    "Cache-Control": pathname === "/api/results" || privatePage ? "no-store" : "no-cache",
+    "Cache-Control": pathname === "/api/results" || organizerRoute ? "no-store" : "no-cache",
     "Content-Type": contentTypes[path.extname(file).toLowerCase()] || "application/octet-stream",
     "Content-Length": size,
   };

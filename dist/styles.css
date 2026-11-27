@@ -32,7 +32,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 main:focus, .race-title:focus { outline: none; }
 :focus-visible { outline: 3px solid #5847b2; outline-offset: 5px; }
 [hidden] { display: none !important; }
-.results-link { display: inline-block; margin-top: 12px; padding: 8px 12px; border: 2px solid var(--ink); background: var(--yellow); color: var(--ink); font-weight: 800; }
+.results-link { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 9px; border: 2px solid var(--ink); box-shadow: 2px 2px var(--ink); background: var(--yellow); color: var(--ink); font-size: .8rem; font-weight: 800; white-space: nowrap; }
+.results-link:hover { background: #fff0a6; }
 .wrap { width: min(1120px, calc(100% - 88px)); margin-inline: auto; }
 .skip { position: fixed; z-index: 5; top: 12px; left: 12px; padding: 10px; background: white; transform: translateY(-160%); }
 .skip:focus { transform: translateY(0); }

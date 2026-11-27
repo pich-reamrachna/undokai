@@ -245,38 +245,61 @@
 
   const title = document.querySelector(".results-title");
   if (title) drawResultsTitle(title);
+  const source = document.body.dataset.resultsSource ?? "/api/results";
+  let previousSnapshot = "";
+  let data;
+  let revealed = false;
+
+  function showResults() {
+    revealed = true;
+    render(data, true);
+    output.firstElementChild.focus({ preventScroll: true });
+  }
+
+  function showAvailableResults() {
+    if (revealed) render(data);
+    else output.replaceChildren(resultPrompt(showResults));
+    output.hidden = false;
+    status.hidden = true;
+  }
+
+  function hideUnavailableResults() {
+    if (link) link.hidden = true;
+    if (!output || output.hidden) return;
+    previousSnapshot = "";
+    data = undefined;
+    revealed = false;
+    output.hidden = true;
+    output.replaceChildren();
+    status.hidden = false;
+  }
+
+  if (output) onLanguageChange(() => {
+    if (data) showAvailableResults();
+  });
 
   async function loadResults() {
     try {
-      const response = await fetch("/api/results", { cache: "no-store" });
+      const response = await fetch(source, { cache: "no-store" });
       if (!response.ok) {
-        if (output && (response.status === 404 || response.status === 503)) setTimeout(loadResults, 8_000);
+        if (response.status === 404) hideUnavailableResults();
         return;
       }
-      const data = await response.json();
-      if (data?.version !== 1 || !Array.isArray(data.games) || !Array.isArray(data.teams)) return;
-      const hasUniquePlaces = (places) => Array.isArray(places) && places.length === data.teams.length &&
-        data.teams.every((_, index) => places.includes(index + 1));
-      if (!hasUniquePlaces(data.places) || data.games.some((game) => !hasUniquePlaces(game.places))) return;
+      const body = await response.text();
+      if (body === previousSnapshot) return;
+      const next = JSON.parse(body);
+      if (next?.version !== 1 || !Array.isArray(next.games) || !Array.isArray(next.teams)) return;
+      const hasUniquePlaces = (places) => Array.isArray(places) && places.length === next.teams.length &&
+        next.teams.every((_, index) => places.includes(index + 1));
+      if (!hasUniquePlaces(next.places) || next.games.some((game) => !hasUniquePlaces(game.places))) return;
       if (link) link.hidden = false;
       if (output) {
-        let revealed = false;
-        function showResults() {
-          revealed = true;
-          render(data, true);
-          output.firstElementChild.focus({ preventScroll: true });
-        }
-        const showPrompt = () => output.replaceChildren(resultPrompt(showResults));
-        showPrompt();
-        output.hidden = false;
-        status.hidden = true;
-        onLanguageChange(() => {
-          if (revealed) render(data);
-          else showPrompt();
-        });
+        previousSnapshot = body;
+        data = next;
+        showAvailableResults();
       }
-    } catch {
-      if (output) setTimeout(loadResults, 8_000);
+    } catch {} finally {
+      if (output && source === "/api/results") setTimeout(loadResults, 8_000);
     }
   }
 

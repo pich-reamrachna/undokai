@@ -58,6 +58,7 @@ const japaneseCopy = {
   "Blue Team": "青組",
   "Overall Point": "総合ポイント",
   "Event results": "運動会の結果",
+  "View results": "結果を見る",
   "Show results": "結果を表示",
   "Event standings": "総合順位",
   "Replay podium reveal": "表彰アニメーションを再生",

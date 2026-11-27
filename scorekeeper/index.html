@@ -24,10 +24,12 @@
     </section>
     <section class="results-card" aria-labelledby="release-title">
       <h2 id="release-title">Release results</h2>
-      <p id="release-hint">Prepare a local snapshot to test the participant view.</p>
+      <p id="release-hint">Save a private preview to test the results. Activate results when you’re ready for participants to see them.</p>
+      <p id="results-visibility" role="status"></p>
       <div class="results-actions">
-        <button type="button" id="prepare-results" disabled>Prepare public results</button>
-        <a href="/results.html" id="preview-results" hidden>Preview public results</a>
+        <button type="button" id="prepare-results" disabled>Save private preview</button>
+        <button type="button" id="toggle-results" disabled>Activate results</button>
+        <a href="/scorekeeper/preview" id="preview-results" hidden>Open private preview</a>
       </div>
       <p id="score-status" role="status"></p>
     </section>

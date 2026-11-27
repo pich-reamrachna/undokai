@@ -1,3 +1,5 @@
 /dist/results.json
 /.event-results.json
+/.event-results-preview.json
+/.results-preview.json
 /.env

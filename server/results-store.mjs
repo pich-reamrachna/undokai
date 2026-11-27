@@ -1,4 +1,5 @@
 const resultsKey = "undokai:2026:published-results";
+const savedKey = "undokai:2026:saved-results";
 
 async function redis(command) {
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
@@ -20,8 +21,24 @@ export function getPublishedResults() {
   return redis(["GET", resultsKey]);
 }
 
-export async function publishResults(snapshot) {
-  if (await redis(["SET", resultsKey, JSON.stringify(snapshot)]) !== "OK") {
+export function getSavedResults() {
+  return redis(["GET", savedKey]);
+}
+
+export async function getVisibility() {
+  const [active, saved] = await redis(["MGET", resultsKey, savedKey]);
+  return { active: active !== null, saved: saved !== null };
+}
+
+export async function saveResults(snapshot) {
+  if (await redis(["SET", savedKey, JSON.stringify(snapshot)]) !== "OK") {
     throw new Error("Results were not saved.");
   }
+}
+
+export async function setVisibility(active) {
+  const script = active
+    ? "local data = redis.call('GET', KEYS[2]); if not data then return 0 end; redis.call('SET', KEYS[1], data); return 1"
+    : "local data = redis.call('GET', KEYS[1]); if data then redis.call('SET', KEYS[2], data, 'NX'); redis.call('DEL', KEYS[1]); end; return 1";
+  return (await redis(["EVAL", script, 2, resultsKey, savedKey])) === 1;
 }

@@ -10,7 +10,7 @@ Run `node preview.cjs` from the project folder and open http://localhost:8000. T
 
 1. Connect a free Upstash Redis database to the Vercel project. Use the production REST credentials named `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 2. Add `SCOREKEEPER_PASSWORD` as a sensitive production environment variable. Deploy this version once so Vercel picks up the functions and settings.
-3. On the deployed site, open `/scorekeeper/` and sign in as `organizer` with your password. Click **Publish results** once the final scores are ready. Participants can view them from `/results.html` without a login or a new deployment.
+3. On the deployed site, open `/scorekeeper/` and sign in as `organizer` with your password. Use **Save private preview** and **Open private preview** to check the results. Click **Activate results** to show the **View results** button in the participant site header. **Deactivate results** hides it and retains your private preview.
 
 Drafts are stored in the browser at the scorekeeper’s address. Enter official scores on the deployed scorekeeper when publishing through Vercel.
 
@@ -27,11 +27,11 @@ node preview.cjs 54811 8080 --event
 1. Open [the organizer page](http://localhost:54811/scorekeeper/) on your computer. Sign in as `organizer` with the password you entered. Use the same browser and address throughout the event so your draft stays available.
 2. Enter finish places for Typhoon Race and Centipede Race, basket counts for Beanbag Toss, and set wins for Dondarm Slerk Cher. Enter the official tiebreaker placements when prompted.
 3. Share the read-only participant link printed for your Wi-Fi or Ethernet adapter. Keep the preview running. Before publication, participants see a waiting message.
-4. Click **Publish results** to release the finished scores. The participant page offers **Show results** after publication. The released scores are saved to `.event-results.json` so they survive a restart.
+4. Use **Save private preview** to check the finished scores. Click **Activate results** to release them, or **Deactivate results** to hide them again. The participant page offers **Show results** when scores are active. Private and public snapshots survive a restart.
 
 Test the participant link from a second device on the venue network before the event. The network and computer firewall need to allow devices to connect to the participant port, and guest Wi-Fi may keep devices isolated. In local event mode, the participant link is served by the organizer’s computer.
 
-For practice, run the regular preview without `--event`. **Prepare public results** writes a separate test snapshot to `dist/results.json`. Both local snapshot files are excluded from Git and Vercel deployments.
+For practice, run the regular preview without `--event`. Practice and event snapshots are stored separately. Local snapshots and credentials are excluded from Git and Vercel deployments.
 
 ## Deploy on Vercel
 
