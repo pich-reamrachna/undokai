@@ -9,6 +9,7 @@
     }
   },
   "rewrites": [
+    { "source": "/scorekeeper/", "destination": "/api/scorekeeper" },
     { "source": "/scorekeeper", "destination": "/api/scorekeeper" },
     { "source": "/scorekeeper/:asset", "destination": "/api/scorekeeper?asset=:asset" }
   ]
