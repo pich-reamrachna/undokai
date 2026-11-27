@@ -12,7 +12,7 @@ Run `node preview.cjs` from the project folder and open http://localhost:8000. T
 2. Add `SCOREKEEPER_PASSWORD` as a sensitive production environment variable. Deploy this version once so Vercel picks up the functions and settings.
 3. On the deployed site, open `/scorekeeper/` and sign in as `organizer` with your password. Use **Save private preview** and **Open private preview** to check the results. Click **Activate results** to make scores available through **View results** in the participant site header. **Deactivate results** restores the waiting message and retains your private preview.
 
-Drafts are stored in the browser at the scorekeeper’s address. Enter official scores on the deployed scorekeeper when publishing through Vercel.
+The browser keeps a local draft while you enter scores. In the deployed scorekeeper, click **Save draft** at any time to share even an unfinished scorecard. The last shared draft opens automatically. Open scorekeepers refresh the shared scores automatically while their local scores have no unsaved edits. If the shared scores change while you have unsaved edits, refreshing the page opens the latest shared draft. Saving the shared draft is separate from activating results.
 
 ## Share live results on the event network
 
@@ -31,7 +31,7 @@ node preview.cjs 54811 8080 --event
 
 Test the participant link from a second device on the venue network before the event. The network and computer firewall need to allow devices to connect to the participant port, and guest Wi-Fi may keep devices isolated. In local event mode, the participant link is served by the organizer’s computer.
 
-For practice, run the regular preview without `--event`. Practice and event snapshots are stored separately. Local snapshots and credentials are excluded from Git and Vercel deployments.
+For practice, run the regular preview without `--event`. **Save draft** makes a checkpoint that opens automatically the next time you open the scorekeeper in that browser. Practice and event snapshots are stored separately. Local snapshots and credentials are excluded from Git and Vercel deployments.
 
 ## Deploy on Vercel
 

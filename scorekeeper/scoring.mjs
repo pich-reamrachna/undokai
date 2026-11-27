@@ -17,6 +17,25 @@ export function emptyDraft() {
   return { ...draft, eventTiebreaks: {} };
 }
 
+export function normalizeDraft(source) {
+  const draft = emptyDraft();
+  const placements = (groups) => Object.fromEntries(Object.entries(groups ?? {})
+    .filter(([key, value]) => /^[\d:-]+$/.test(key) && value && typeof value === "object")
+    .map(([key, value]) => [key, Object.fromEntries(teams.flatMap((_, team) =>
+      [1, 2, 3].includes(value[team]) ? [[team, value[team]]] : []))]));
+  for (const { id } of games) {
+    const saved = source?.[id];
+    const entry = draft[id];
+    entry.rounds = entry.rounds.map((round, index) => round.map((_, team) => {
+      const score = saved?.rounds?.[index]?.[team];
+      return Number.isFinite(score) ? score : null;
+    }));
+    entry.tiebreaks = placements(saved?.tiebreaks);
+  }
+  draft.eventTiebreaks = placements(source?.eventTiebreaks);
+  return draft;
+}
+
 function standings(scores, tiebreaks) {
   const totals = teams.map((_, team) => scores.reduce((sum, row) => sum + row[team], 0));
   const places = totals.map((total) => 1 + totals.filter((other) => other > total).length);

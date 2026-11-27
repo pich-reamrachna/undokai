@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import verifyPassword from "../scorekeeper/access.cjs";
-import { finalResults } from "../scorekeeper/scoring.mjs";
-import { getSavedResults, getVisibility, saveResults, setVisibility } from "../server/results-store.mjs";
+import { finalResults, normalizeDraft } from "../scorekeeper/scoring.mjs";
+import { getDraft, getSavedResults, getVisibility, saveDraft, saveResults, setVisibility } from "../server/results-store.mjs";
 
 const headers = { "Cache-Control": "private, no-store" };
 const files = {
@@ -25,6 +25,16 @@ async function update(request, origin, asset) {
     payload = JSON.parse(body);
   } catch {
     return new Response(null, { status: 400, headers });
+  }
+  if (asset === "draft") {
+    const { draft, revision } = payload ?? {};
+    if (!draft || typeof draft !== "object" || Array.isArray(draft) ||
+        (revision !== null && (typeof revision !== "string" || revision.length !== 36))) {
+      return new Response(null, { status: 400, headers });
+    }
+    const saved = await saveDraft(normalizeDraft(draft), revision);
+    return saved ? Response.json({ revision: saved.revision }, { headers }) :
+      new Response(null, { status: 409, headers });
   }
   if (asset === "visibility") {
     if (typeof payload?.active !== "boolean") return new Response(null, { status: 400, headers });
@@ -53,7 +63,8 @@ export default {
       if (asset === "visibility" && request.method === "GET") {
         return Response.json(await getVisibility(), { headers });
       }
-      if (asset === "publish" || asset === "visibility") return await update(request, url.origin, asset);
+      if (asset === "draft" && request.method === "GET") return Response.json(await getDraft(), { headers });
+      if (asset === "publish" || asset === "visibility" || asset === "draft") return await update(request, url.origin, asset);
       if (asset === "snapshot" && request.method === "GET") {
         const snapshot = await getSavedResults();
         if (!snapshot) return new Response(null, { status: 404, headers });

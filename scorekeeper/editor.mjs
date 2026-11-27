@@ -1,6 +1,8 @@
-import { emptyDraft, eventStandings, finalResults, games, scoreGame, teams } from "./scoring.mjs";
+import { emptyDraft, eventStandings, finalResults, games, normalizeDraft, scoreGame, teams } from "./scoring.mjs";
 
 const storageKey = "undokai-2026-scorekeeper";
+const syncKey = storageKey + "-sync";
+const checkpointKey = storageKey + "-checkpoint";
 const entry = document.querySelector("#score-entry");
 const completed = document.querySelector("#completed-games");
 const eventPoints = document.querySelector("#event-points");
@@ -12,11 +14,15 @@ const visibility = document.querySelector("#results-visibility");
 const preview = document.querySelector("#preview-results");
 const status = document.querySelector("#score-status");
 const mode = document.body.dataset.releaseMode;
+const saveDraftButton = document.querySelector("#save-draft");
+const syncStatus = document.querySelector("#draft-sync-status");
 const places = ["1st", "2nd", "3rd"];
 const scoreUnits = { place: ["point", "points"], beanbags: ["beanbag", "beanbags"], wins: ["set win", "set wins"] };
 const draft = emptyDraft();
+const sync = { revision: null, ready: false, changed: false, busy: false, edits: 0 };
 let preparing = false;
 let release = null;
+let loadedCheckpoint = false;
 
 if (mode === "live") {
   document.querySelector("#release-hint").textContent =
@@ -24,14 +30,14 @@ if (mode === "live") {
 }
 
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  draft.eventTiebreaks = saved?.eventTiebreaks ?? {};
-  for (const game of games) {
-    const previous = saved?.[game.id];
-    const current = draft[game.id];
-    current.rounds = current.rounds.map((round, index) =>
-      round.map((_, team) => Number.isFinite(previous?.rounds?.[index]?.[team]) ? previous.rounds[index][team] : null));
-    current.tiebreaks = previous?.tiebreaks ?? {};
+  const checkpoint = mode === "cloud" ? null : localStorage.getItem(checkpointKey);
+  const saved = JSON.parse(checkpoint ?? localStorage.getItem(storageKey));
+  Object.assign(draft, normalizeDraft(saved));
+  loadedCheckpoint = Boolean(checkpoint && saved);
+  if (mode === "cloud" && saved) {
+    const metadata = JSON.parse(localStorage.getItem(syncKey));
+    sync.revision = metadata?.revision ?? null;
+    sync.changed = metadata?.changed ?? games.some(({ id }) => draft[id].rounds.some((round) => round.some((score) => score !== null)));
   }
 } catch {
   status.textContent = "Saved scores could not be loaded. Check this browser’s storage before recording results.";
@@ -70,13 +76,21 @@ function readInput(input) {
   return input.value === "" ? null : Number(input.value);
 }
 
-function save(message = "Draft saved.") {
+function persistDraft() {
+  localStorage.setItem(storageKey, JSON.stringify(draft));
+  if (mode === "cloud") localStorage.setItem(syncKey, JSON.stringify({ revision: sync.revision, changed: sync.changed }));
+}
+
+function save(message = "Draft saved in this browser.") {
+  sync.changed = true;
+  sync.edits++;
   try {
-    localStorage.setItem(storageKey, JSON.stringify(draft));
+    persistDraft();
     status.textContent = message;
   } catch {
     status.textContent = "Draft could not be saved in this browser. Keep this page open until results are prepared.";
   }
+  if (mode === "cloud" && sync.ready && !sync.busy) syncStatus.textContent = "Changes are saved on this device. Save draft to sync them.";
   refresh();
 }
 
@@ -104,7 +118,7 @@ const cards = games.map((game) => {
     header.append(heading);
   });
   const body = table.createTBody();
-  const roundPlaces = gameDraft.rounds.map(() => []);
+  const roundInputs = gameDraft.rounds.map(() => []);
   const pointCells = teams.map((name, team) => {
     const row = body.insertRow();
     const heading = element("th", name);
@@ -113,9 +127,8 @@ const cards = games.map((game) => {
     gameDraft.rounds.forEach((round, roundIndex) => {
       const label = `${game.title}, Round ${roundIndex + 1}, ${name}, ${unit}`;
       const input = game.input === "place" ? placeInput([1, 2, 3], round[team], label) : element("input");
-      if (game.input === "place") {
-        roundPlaces[roundIndex].push(input);
-      } else {
+      roundInputs[roundIndex].push(input);
+      if (game.input !== "place") {
         input.type = "number";
         input.min = "0";
         input.max = game.max;
@@ -131,7 +144,7 @@ const cards = games.map((game) => {
     });
     return row.insertCell();
   });
-  const updateRoundPlaces = game.input === "place" ? roundPlaces.map(reservePlaces) : [];
+  const updateRoundPlaces = game.input === "place" ? roundInputs.map(reservePlaces) : [];
   reset.addEventListener("click", () => {
     if (!window.confirm(`Reset the draft scores and tiebreaker places for ${game.title}?`)) return;
     gameDraft.rounds.forEach((round) => round.fill(null));
@@ -147,7 +160,7 @@ const cards = games.map((game) => {
   const tiebreaks = element("div");
   card.append(cardHeading, element("p", unit), table, message, tiebreaks);
   entry.append(card);
-  return { game, pointCells, message, tiebreaks, reset };
+  return { game, pointCells, message, tiebreaks, reset, roundInputs, updateRoundPlaces };
 });
 
 function renderTiebreaks(container, assignments, title, ties, units) {
@@ -253,5 +266,94 @@ toggleResults.addEventListener("click", () => {
     active ? "Results are now live." : "Results are hidden. Your private preview is still available.");
 });
 
+function applySharedDraft(saved) {
+  const next = normalizeDraft(saved);
+  for (const { game, roundInputs, updateRoundPlaces, tiebreaks } of cards) {
+    const current = draft[game.id];
+    next[game.id].rounds.forEach((round, roundIndex) => {
+      round.forEach((score, team) => {
+        current.rounds[roundIndex][team] = score;
+        roundInputs[roundIndex][team].value = score ?? "";
+      });
+    });
+    current.tiebreaks = next[game.id].tiebreaks;
+    delete tiebreaks.dataset.ties;
+    updateRoundPlaces.forEach((update) => update());
+  }
+  draft.eventTiebreaks = next.eventTiebreaks;
+  delete eventTiebreaks.dataset.ties;
+  sync.changed = false;
+  refresh();
+}
+
+async function syncDraft(action, quiet = false) {
+  if (sync.busy) return;
+  sync.busy = true;
+  const isSave = action === "save";
+  const savedEdits = sync.edits;
+  saveDraftButton.disabled = true;
+  if (!quiet) syncStatus.textContent = isSave ? "Saving shared draft…" : "Checking shared draft…";
+  try {
+    const response = await fetch("/scorekeeper/draft", isSave ? {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ draft, revision: sync.revision }),
+    } : { cache: "no-store" });
+    if (response.status === 409) {
+      sync.ready = false;
+      syncStatus.textContent = "Another device has a newer draft. Refresh to open the latest saved scores.";
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const shared = await response.json();
+    if (quiet && sync.ready && shared.revision === sync.revision) return;
+    const hasNewEdits = sync.edits !== savedEdits || (quiet && sync.edits > 0 && sync.changed);
+    if (!isSave && shared.draft && hasNewEdits) {
+      sync.ready = shared.revision === sync.revision;
+      syncStatus.textContent = sync.ready ? "Changes on this device are ready to save." :
+        "The shared scores changed. Refresh to open the latest saved scores.";
+      return;
+    }
+    if (!isSave && shared.draft) applySharedDraft(shared.draft);
+    if (isSave) sync.changed = sync.edits !== savedEdits;
+    sync.revision = shared.revision;
+    sync.ready = true;
+    try { persistDraft(); } catch { /* Browser storage is optional for cloud drafts. */ }
+    syncStatus.textContent = sync.changed ? "Changes on this device are ready to save." :
+      isSave ? "Shared draft saved. Other organizers will see these scores." :
+      shared.draft ? (quiet ? "Shared scores updated." : "Shared draft loaded.") : "No shared draft yet.";
+  } catch {
+    syncStatus.textContent = quiet ? "Could not check for updated scores. Retrying…" :
+      "Could not sync the draft. Check your connection and try again.";
+  } finally {
+    sync.busy = false;
+    saveDraftButton.disabled = !sync.ready;
+  }
+}
+
+function saveLocalCheckpoint() {
+  try {
+    localStorage.setItem(checkpointKey, JSON.stringify(draft));
+    syncStatus.textContent = "Draft saved in this browser.";
+  } catch {
+    syncStatus.textContent = "Could not save the draft in this browser.";
+  }
+}
+
 refresh();
 loadVisibility();
+if (mode === "cloud") {
+  document.querySelector("#draft-sync-title").textContent = "Shared draft";
+  document.querySelector("#draft-sync-hint").textContent = "Save at any time to share the latest scores with the other organizers.";
+  saveDraftButton.addEventListener("click", () => syncDraft("save"));
+  syncDraft("load");
+  const checkSharedScores = () => {
+    if (!document.hidden) syncDraft("load", true);
+  };
+  setInterval(checkSharedScores, 5_000);
+  document.addEventListener("visibilitychange", checkSharedScores);
+} else {
+  saveDraftButton.disabled = false;
+  saveDraftButton.addEventListener("click", saveLocalCheckpoint);
+  if (loadedCheckpoint) syncStatus.textContent = "Saved draft loaded.";
+}

@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
+
 const resultsKey = "undokai:2026:published-results";
 const savedKey = "undokai:2026:saved-results";
+const draftKey = "undokai:2026:organizer-draft";
 
 async function redis(command) {
   const url = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
@@ -23,6 +26,21 @@ export function getPublishedResults() {
 
 export function getSavedResults() {
   return redis(["GET", savedKey]);
+}
+
+export async function getDraft() {
+  const saved = await redis(["GET", draftKey]);
+  return saved ? JSON.parse(saved) : { revision: null, draft: null };
+}
+
+export async function saveDraft(draft, previousRevision) {
+  const record = { revision: randomUUID(), draft };
+  const script = "local current = redis.call('GET', KEYS[1]); " +
+    "local revision = current and cjson.decode(current).revision or ''; " +
+    "if revision ~= ARGV[1] then return 0 end; " +
+    "redis.call('SET', KEYS[1], ARGV[2]); return 1";
+  const saved = await redis(["EVAL", script, 1, draftKey, previousRevision ?? "", JSON.stringify(record)]);
+  return saved === 1 ? record : null;
 }
 
 export async function getVisibility() {

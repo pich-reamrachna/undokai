@@ -18,6 +18,14 @@
     <h1>Scorekeeper</h1>
     <p>Enter official results as each round finishes. Draft scores are saved in this browser.</p>
     <noscript><p>Enable JavaScript to record scores.</p></noscript>
+    <section class="results-card" id="draft-sync" aria-labelledby="draft-sync-title">
+      <h2 id="draft-sync-title">Saved draft</h2>
+      <p id="draft-sync-hint">Your last saved draft opens automatically in this browser.</p>
+      <div class="results-actions">
+        <button type="button" id="save-draft" disabled>Save draft</button>
+      </div>
+      <p id="draft-sync-status" role="status"></p>
+    </section>
     <div id="score-entry" class="results-grid"></div>
     <section class="results-card" aria-labelledby="total-title">
       <h2 id="total-title">Event points</h2>
