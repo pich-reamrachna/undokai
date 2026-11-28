@@ -1,4 +1,6 @@
 export const teams = ["White Team", "Red Team", "Blue Team"];
+export const noSetWinner = -1;
+const setOutcomes = [noSetWinner, ...teams.keys()];
 
 export const games = [
   { id: "typhoon", title: "Typhoon Race", rounds: 2, input: "place", points: [25, 15, 10] },
@@ -13,6 +15,7 @@ export function emptyDraft() {
   const draft = Object.fromEntries(games.map((game) => [game.id, {
     rounds: Array.from({ length: game.rounds }, () => teams.map(() => null)),
     tiebreaks: {},
+    ...(game.input === "wins" ? { setWinners: Array.from({ length: game.rounds }, () => Array(game.max).fill(null)) } : {}),
   }]));
   return { ...draft, eventTiebreaks: {} };
 }
@@ -31,6 +34,12 @@ export function normalizeDraft(source) {
       return Number.isFinite(score) ? score : null;
     }));
     entry.tiebreaks = placements(saved?.tiebreaks);
+    if (entry.setWinners) {
+      entry.setWinners = entry.setWinners.map((round, index) => round.map((_, set) => {
+        const winner = saved?.setWinners?.[index]?.[set];
+        return setOutcomes.includes(winner) ? winner : null;
+      }));
+    }
   }
   draft.eventTiebreaks = placements(source?.eventTiebreaks);
   return draft;
@@ -57,13 +66,39 @@ function standings(scores, tiebreaks) {
   return { totals, places, ties, unresolved };
 }
 
+export function roundWins(entry, index) {
+  const winners = entry.setWinners?.[index];
+  if (!winners?.some((winner) => setOutcomes.includes(winner))) return entry.rounds[index];
+  return teams.map((_, team) => winners.filter((winner) => winner === team).length);
+}
+
 export function scoreGame(game, entry) {
   const { rounds, tiebreaks } = entry ?? {};
   if (!Array.isArray(rounds) || rounds.length !== game.rounds ||
       rounds.some((round) => !Array.isArray(round) || round.length !== teams.length)) {
     return { error: "Enter a result for each team in every round." };
   }
-  if (rounds.some((round) => round.includes(null))) {
+  let scores = rounds;
+  let recordedSets;
+  if (game.input === "wins") {
+    const { setWinners } = entry;
+    const incomplete = { error: `Record an outcome for all ${game.max} sets in each round.` };
+    if (setWinners !== undefined && (!Array.isArray(setWinners) || setWinners.length !== game.rounds ||
+        setWinners.some((round) => !Array.isArray(round) || round.length !== game.max))) {
+      return incomplete;
+    }
+    recordedSets = rounds.map((_, index) => {
+      const winners = setWinners?.[index];
+      return winners?.some((winner) => winner !== null) ? winners : null;
+    });
+    if (recordedSets.some((winners, index) => winners
+      ? Array.from(winners).some((winner) => !setOutcomes.includes(winner))
+      : rounds[index].includes(null))) {
+      return incomplete;
+    }
+    scores = rounds.map((_, index) => roundWins(entry, index));
+  }
+  if (scores.some((round) => round.includes(null))) {
     return { error: "Enter a result for each team in every round." };
   }
   if (game.input === "place") {
@@ -72,21 +107,22 @@ export function scoreGame(game, entry) {
       return { error: "Assign 1st, 2nd and 3rd once each in every race." };
     }
   } else {
-    if (rounds.some((round) => round.some((value) => !Number.isInteger(value) || value < 0 || value > game.max))) {
+    if (scores.some((round) => round.some((value) => !Number.isInteger(value) || value < 0 || value > game.max))) {
       return { error: `Use whole numbers from 0 to ${game.max}.` };
     }
-    if (game.input === "wins" && rounds.some((round) => round.reduce((sum, wins) => sum + wins, 0) > game.max)) {
-      return { error: "The teams can win at most 10 sets combined in a round." };
+    if (game.input === "wins" && scores.some((round) => round.reduce((sum, wins) => sum + wins, 0) > game.max)) {
+      return { error: `The teams can win at most ${game.max} sets combined in a round.` };
     }
   }
 
-  const roundScores = rounds.map((round) => game.points ? round.map((place) => game.points[place - 1]) : round);
+  const roundScores = scores.map((round) => game.points ? round.map((place) => game.points[place - 1]) : round);
   const { totals, places, ties, unresolved } = standings(roundScores, tiebreaks);
   const points = game.points ? totals : places.map((place) => overallPoints[place - 1]);
   return {
     ties,
     error: unresolved ? "Enter the official tiebreaker places before this game can be included." : undefined,
-    result: { id: game.id, title: game.title, unit: game.input, rounds: roundScores, totals, places, points },
+    result: { id: game.id, title: game.title, unit: game.input, rounds: roundScores, totals, places, points,
+      ...(recordedSets?.some(Boolean) ? { setWinners: recordedSets } : {}) },
   };
 }
 

@@ -1,4 +1,4 @@
-import { emptyDraft, eventStandings, finalResults, games, normalizeDraft, scoreGame, teams } from "./scoring.mjs";
+import { emptyDraft, eventStandings, finalResults, games, noSetWinner, normalizeDraft, roundWins, scoreGame, teams } from "./scoring.mjs";
 
 const storageKey = "undokai-2026-scorekeeper";
 const syncKey = storageKey + "-sync";
@@ -37,7 +37,7 @@ try {
   if (mode === "cloud" && saved) {
     const metadata = JSON.parse(localStorage.getItem(syncKey));
     sync.revision = metadata?.revision ?? null;
-    sync.changed = metadata?.changed ?? games.some(({ id }) => draft[id].rounds.some((round) => round.some((score) => score !== null)));
+    sync.changed = metadata?.changed ?? games.some(({ id }) => hasScores(draft[id]));
   }
 } catch {
   status.textContent = "Saved scores could not be loaded. Check this browser’s storage before recording results.";
@@ -76,6 +76,44 @@ function readInput(input) {
   return input.value === "" ? null : Number(input.value);
 }
 
+function hasScores(entry) {
+  return [...entry.rounds, ...(entry.setWinners ?? [])].some((round) => round.some((score) => score !== null));
+}
+
+function setWinnerTable(game, gameDraft, roundLabels) {
+  const table = element("table");
+  table.className = "score-sets";
+  table.setAttribute("aria-label", game.title + " set outcomes");
+  const header = table.createTHead().insertRow();
+  for (const label of ["Set", ...roundLabels]) {
+    const cell = element("th", label);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  const inputs = roundLabels.map(() => []);
+  for (let set = 0; set < game.max; set++) {
+    const row = body.insertRow();
+    const heading = element("th", "Set " + (set + 1));
+    heading.scope = "row";
+    row.append(heading);
+    gameDraft.setWinners.forEach((winners, index) => {
+      const input = element("select");
+      input.setAttribute("aria-label", `${game.title}, ${roundLabels[index]}, set ${set + 1} outcome`);
+      input.append(new Option("Pending", ""), ...teams.map((team, index) => new Option(team, index)),
+        new Option("No winner", noSetWinner));
+      input.value = winners[set] ?? "";
+      input.addEventListener("change", () => {
+        winners[set] = readInput(input);
+        save();
+      });
+      row.insertCell().append(input);
+      inputs[index].push(input);
+    });
+  }
+  return { table, inputs };
+}
+
 function persistDraft() {
   localStorage.setItem(storageKey, JSON.stringify(draft));
   if (mode === "cloud") localStorage.setItem(syncKey, JSON.stringify({ revision: sync.revision, changed: sync.changed }));
@@ -107,11 +145,13 @@ const cards = games.map((game) => {
   const cardHeading = element("div");
   cardHeading.className = "score-card-heading";
   cardHeading.append(title, reset);
-  const unit = { place: "Finish place", beanbags: "Beanbags in basket", wins: "Set wins out of 10" }[game.input];
+  const unit = { place: "Finish place", beanbags: "Beanbags in basket", wins: `Set wins out of ${game.max}` }[game.input];
   const table = element("table");
   table.setAttribute("aria-labelledby", title.id);
   const header = table.createTHead().insertRow();
-  const labels = ["Team", ...gameDraft.rounds.map((_, i) => "Round " + (i + 1)), "Points"];
+  const roundLabels = gameDraft.rounds.map((_, i) => "Round " + (i + 1));
+  const setEntry = gameDraft.setWinners && setWinnerTable(game, gameDraft, roundLabels);
+  const labels = ["Team", ...roundLabels, "Points"];
   labels.forEach((label) => {
     const heading = element("th", label);
     heading.scope = "col";
@@ -119,12 +159,17 @@ const cards = games.map((game) => {
   });
   const body = table.createTBody();
   const roundInputs = gameDraft.rounds.map(() => []);
+  const winCells = gameDraft.rounds.map(() => []);
   const pointCells = teams.map((name, team) => {
     const row = body.insertRow();
     const heading = element("th", name);
     heading.scope = "row";
     row.append(heading);
     gameDraft.rounds.forEach((round, roundIndex) => {
+      if (setEntry) {
+        winCells[roundIndex].push(row.insertCell());
+        return;
+      }
       const label = `${game.title}, Round ${roundIndex + 1}, ${name}, ${unit}`;
       const input = game.input === "place" ? placeInput([1, 2, 3], round[team], label) : element("input");
       roundInputs[roundIndex].push(input);
@@ -148,8 +193,9 @@ const cards = games.map((game) => {
   reset.addEventListener("click", () => {
     if (!window.confirm(`Reset the draft scores and tiebreaker places for ${game.title}?`)) return;
     gameDraft.rounds.forEach((round) => round.fill(null));
+    gameDraft.setWinners?.forEach((round) => round.fill(null));
     gameDraft.tiebreaks = {};
-    const inputs = table.querySelectorAll("input, select");
+    const inputs = setEntry ? setEntry.table.querySelectorAll("select") : table.querySelectorAll("input, select");
     inputs.forEach((input) => { input.value = ""; });
     updateRoundPlaces.forEach((update) => update());
     save(`${game.title} draft scores reset.`);
@@ -158,9 +204,12 @@ const cards = games.map((game) => {
   const message = element("p");
   message.setAttribute("aria-live", "polite");
   const tiebreaks = element("div");
-  card.append(cardHeading, element("p", unit), table, message, tiebreaks);
+  const legacyNote = setEntry && element("p", "Saved round totals are used until you record a set outcome for that round.");
+  card.append(cardHeading, element("p", unit), table);
+  if (setEntry) card.append(legacyNote, setEntry.table);
+  card.append(message, tiebreaks);
   entry.append(card);
-  return { game, pointCells, message, tiebreaks, reset, roundInputs, updateRoundPlaces };
+  return { game, pointCells, message, tiebreaks, reset, roundInputs, updateRoundPlaces, setEntry, winCells, legacyNote };
 });
 
 function renderTiebreaks(container, assignments, title, ties, units) {
@@ -193,7 +242,15 @@ function refresh() {
   const finished = [];
   for (const card of cards) {
     const entry = draft[card.game.id];
-    card.reset.disabled = preparing || !entry.rounds.some((round) => round.some((score) => score !== null));
+    card.reset.disabled = preparing || !hasScores(entry);
+    if (card.setEntry) {
+      card.winCells.forEach((cells, index) => {
+        const wins = roundWins(entry, index);
+        cells.forEach((cell, team) => { cell.textContent = wins[team] ?? "—"; });
+      });
+      card.legacyNote.hidden = !entry.rounds.some((round, index) =>
+        round.some((score) => score !== null) && entry.setWinners[index].every((winner) => winner === null));
+    }
     const { error, result, ties = [] } = scoreGame(card.game, entry);
     if (card.message.textContent !== (error ?? "Results complete.")) card.message.textContent = error ?? "Results complete.";
     renderTiebreaks(card.tiebreaks, entry.tiebreaks, card.game.title + " tiebreaker places", ties, scoreUnits[card.game.input]);
@@ -268,12 +325,18 @@ toggleResults.addEventListener("click", () => {
 
 function applySharedDraft(saved) {
   const next = normalizeDraft(saved);
-  for (const { game, roundInputs, updateRoundPlaces, tiebreaks } of cards) {
+  for (const { game, roundInputs, updateRoundPlaces, tiebreaks, setEntry } of cards) {
     const current = draft[game.id];
     next[game.id].rounds.forEach((round, roundIndex) => {
       round.forEach((score, team) => {
         current.rounds[roundIndex][team] = score;
-        roundInputs[roundIndex][team].value = score ?? "";
+        if (!setEntry) roundInputs[roundIndex][team].value = score ?? "";
+      });
+    });
+    next[game.id].setWinners?.forEach((round, index) => {
+      round.forEach((winner, set) => {
+        current.setWinners[index][set] = winner;
+        setEntry.inputs[index][set].value = winner ?? "";
       });
     });
     current.tiebreaks = next[game.id].tiebreaks;

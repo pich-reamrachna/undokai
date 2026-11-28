@@ -20,6 +20,11 @@
 .results-card :is(input, select) { max-width: 100%; width: 4.25rem; min-height: 36px; color: var(--ink); font: inherit; }
 .results-card fieldset { margin: 12px 0 0; border: 1px solid var(--ink); }
 .results-card fieldset label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0; }
+.score-sets { margin-top: 12px; table-layout: fixed; }
+.score-sets th:first-child { width: 3rem; white-space: nowrap; }
+.results-card .score-sets :is(th, td) { padding-inline: 4px; }
+.results-card .score-sets tbody td { background: transparent; font-weight: normal; }
+.results-card .score-sets select { width: 100%; }
 .score-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .score-card-heading h2 { margin: 0; }
 .score-reset { flex: none; min-height: 36px; padding: 4px 8px; border: 1px solid var(--ink); background: var(--white); font-size: .8rem; font-weight: 700; }

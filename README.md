@@ -25,7 +25,7 @@ node preview.cjs 54811 8080 --event
 ```
 
 1. Open [the organizer page](http://localhost:54811/scorekeeper/) on your computer. Sign in as `organizer` with the password you entered. Use the same browser and address throughout the event so your draft stays available.
-2. Enter finish places for Typhoon Race and Centipede Race, basket counts for Beanbag Toss, and set wins for Dondarm Slerk Cher. Enter the official tiebreaker placements when prompted.
+2. Enter finish places for Typhoon Race and Centipede Race, basket counts for Beanbag Toss, and the outcome of each of the 10 sets per round for Dondarm Slerk Cher. Select **No winner** if the set ends without a winner. Enter the official tiebreaker placements when prompted.
 3. Share the read-only participant link printed for your Wi-Fi or Ethernet adapter. Keep the preview running. Before publication, participants see a waiting message.
 4. Use **Save private preview** to check the finished scores. Click **Activate results** to release them, or **Deactivate results** to hide them again. The participant page offers **Show results** when scores are active. Private and public snapshots survive a restart.
 
